@@ -1,0 +1,21 @@
+# Ambientes virtuais
+.venv/
+venv/
+env/
+
+# Cache do marimo
+__marimo__/
+
+# Cache do Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Notebooks / ferramentas
+.ipynb_checkpoints/
+
+# Sistema operacional / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
