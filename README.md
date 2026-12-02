@@ -1,70 +1,81 @@
 # gps-dop-solver
 
-Projeto da disciplina de Cálculo Numérico (CN) que modela e resolve o problema de
-posicionamento por GPS, com foco na análise da **DOP** (*Dilution of Precision*) —
-a métrica que indica o quanto a geometria dos satélites amplifica o erro na posição
-estimada do receptor.
+Projeto de Cálculo Numérico (UNIFESP) — **Trilateração: o problema do GPS**.
 
-## O problema
+Modela e resolve o sistema não linear de pseudodistâncias
 
-Um receptor na superfície da Terra tem posição real desconhecida `x = (x, y, z)` e um
-viés de relógio desconhecido `b`. Ele observa um conjunto de satélites de GPS e, para
-cada um, mede uma **pseudodistância**: a distância verdadeira acrescida do viés de
-relógio e de um ruído de medição.
+$$\rho_i = \|\mathbf{x} - \mathbf{s}_i\| + b + \varepsilon_i, \qquad i = 1, \dots, n,$$
 
-A partir dessas pseudodistâncias, o objetivo é recuperar as quatro incógnitas
-`(x, y, z, b)` e avaliar a qualidade geométrica da solução (DOP).
+com incógnitas $\mathbf{x} \in \mathbb{R}^3$ (posição do receptor) e $b \in \mathbb{R}$ (viés do relógio multiplicado por $c$), analisando os três eixos do projeto:
 
-### Modelo
+- **Eixo A (núcleo):** Diluição de Precisão ($\text{GDOP}$, $\text{PDOP}$, $\text{HDOP}$) *versus* condicionamento $\kappa_2(G)$ e propagação de erro $\text{PDOP} \times \sigma$.
+- **Eixo B:** Equações Normais *versus* Fatoração QR (Householder como referência principal e Gram–Schmidt modificado em paralelo) em `float32` e `float64`.
+- **Eixo C:** Convergência de Gauss–Newton (chute no centro da Terra vs. $10\text{ km}$, ordem de convergência, critério de parada, casos de não convergência e solução espúria).
 
-- **Posição real do receptor** (`x_real`): um ponto sobre a superfície terrestre,
-  gerado a uma distância fixa `R = 6371 km` do centro da Terra (origem do sistema).
-- **Posições dos satélites** (`s`): pontos gerados em órbita, entre o perigeu
-  `a·(1 − e)` e o apogeu `a·(1 + e)`, usando o semieixo maior `a = 26560 km` e a
-  excentricidade máxima `e = 0.02`. Mantém-se apenas satélites acima do horizonte
-  local do receptor.
-- **Pseudodistância medida** (`ρ`): para cada satélite `i`,
-  `ρ_i = ‖x_real − s_i‖ + b + ε_i`, com ruído `ε_i ~ N(0, σ²)`.
+> **Estado atual:** estrutura de diretórios e esqueletos com docstrings criados (sem implementação lógica nas funções).
 
 ## Estrutura do repositório
 
-| Arquivo | Descrição |
-| --- | --- |
-| `rascunho_inicial.py` | Rascunho inicial (notebook [marimo](https://marimo.io/)) com a geração do ponto real, das posições dos satélites e das pseudodistâncias. |
-| `ideia_de_projeto_CN___o_problema_do_GPS.pdf` | Enunciado / ideia do projeto. |
-
-## Como executar
-
-O rascunho é um notebook [marimo](https://marimo.io/).
-
-```bash
-# criar e ativar o ambiente virtual (exemplo)
-python -m venv .venv
-.venv\Scripts\activate      # Windows (PowerShell)
-# source .venv/bin/activate # Linux / macOS
-
-# dependências
-pip install numpy marimo
-
-# abrir o notebook em modo de edição
-marimo edit rascunho_inicial.py
-
-# ou executá-lo como app
-marimo run rascunho_inicial.py
+```text
+gps-dop-solver/
+├── src/
+│   ├── __init__.py
+│   ├── geometry.py          # Constantes em metros, (az, el) -> versor, G e resíduos r
+│   ├── dop.py               # Q = (G^T G)^(-1), GDOP, PDOP, HDOP, SVD e kappa_2(G)
+│   ├── solvers.py           # Equações normais, QR Householder e QR MGS (float32/float64)
+│   ├── gauss_newton.py      # Solver Gauss–Newton e histórico por iteração
+│   ├── montecarlo.py        # Simulação de Monte Carlo (default_rng, N_MC = 10_000)
+│   ├── experiments_A.py     # Validação obrigatória + Eixo A
+│   ├── experiments_B.py     # Eixo B (Equações Normais vs. Householder vs. MGS)
+│   └── experiments_C.py     # Eixo C (convergência e casos espúrios)
+├── tests/
+│   ├── __init__.py
+│   └── test_skeleton.py     # Suíte de testes (unittest)
+├── results/
+│   ├── csv/                 # Tabelas numéricas em CSV (precisão completa)
+│   └── logs/                # Logs de execução com metadados e versões
+├── figs/                    # Figuras (.pdf / .png) para relatório LaTeX e Beamer
+├── main.tex                 # Relatório técnico em LaTeX
+├── referencias.bib          # Referências bibliográficas (Strang & Borre; Enge; Burden et al.)
+├── requirements.txt         # Dependências Python
+└── rascunho_inicial.py      # Rascunho exploratório inicial (marimo, em km — não usar na produção)
 ```
 
-## Convenções de notação
+## Convenções do projeto
 
-| Símbolo | Significado |
-| --- | --- |
-| `x_real` | posição verdadeira do receptor (3D) |
-| `b` | viés do relógio do receptor |
-| `s` | matriz com as posições dos satélites |
-| `ρ` (`ro`) | pseudodistâncias medidas |
-| `ε` (`E`) | ruído de medição |
-| `R` | raio da Terra (6371 km) |
-| `a` | semieixo maior da órbita (26560 km) |
-| `e` | excentricidade máxima da órbita |
+- **Unidades:** todas as distâncias, posições, resíduos, ruídos ($\sigma$) e viés $b$ em **metros (`m`)**; ângulos de entrada em **graus (`deg`)**.
+- **Referencial padrão:** $\mathbf{x}_{\text{real}} = (0,\; 0,\; 6\,371\,000{,}0)^\top\text{ m}$ (Polo Norte), $R_{\text{órbita}} = 26\,560\,000{,}0\text{ m}$.
+- **Sementes aleatórias:** `np.random.default_rng` com sementes fixas em `src/geometry.py` (`42`, `101`, `202`, `303`).
+- **CSVs:** UTF-8, separador `,`, ponto decimal `.`, cabeçalhos em `snake_case` com unidade como sufixo quando aplicável.
 
-> Projeto acadêmico em desenvolvimento — o rascunho atual cobre a etapa de geração
-> dos dados sintéticos; a resolução do sistema e o cálculo da DOP são os próximos passos.
+## Como preparar o ambiente e rodar
+
+### 1. Criar e ativar o ambiente virtual
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1    # Windows (PowerShell)
+# source .venv/bin/activate     # Linux / macOS
+```
+
+```powershell
+pip install -r requirements.txt
+```
+
+### 2. Executar os experimentos (após implementação)
+
+Sempre a partir da raiz do repositório:
+
+```powershell
+python -m src.experiments_A
+python -m src.experiments_B
+python -m src.experiments_C
+```
+
+Os arquivos CSV serão gravados em `results/csv/` e os logs de execução em `results/logs/`.
+
+### 3. Executar os testes
+
+```powershell
+python -m unittest discover -s tests -v
+```
