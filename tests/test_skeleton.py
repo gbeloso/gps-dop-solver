@@ -18,6 +18,8 @@ from src.geometry import (
 )
 from src.solvers import (
     erro_ortogonalidade,
+    qr_householder,
+    qr_mgs,
     solve_normal_equations,
     solve_qr_householder,
     solve_qr_mgs,
@@ -50,6 +52,19 @@ class TestSolvers(unittest.TestCase):
         np.testing.assert_allclose(d_mgs, ref64, rtol=1e-5, atol=1e-5)
         self.assertLess(erro_ortogonalidade(Q_hh), 1e-6)
         self.assertLess(erro_ortogonalidade(Q_mgs), 1e-6)
+
+    def test_fatoracao_qr_reconstrucao_e_triangularidade(self) -> None:
+        """Verifica G = Q @ R e triangularidade superior de R em Householder e MGS."""
+        x_ref = np.array([0.0, 0.0, R_TERRA_M], dtype=np.float64)
+        s = gerar_constelacao_por_az_el(CONSTELACAO_BOA_DEG, x_ref_m=x_ref, raio_orbita_m=R_ORBITA_M)
+        for dtype, tol in ((np.float64, 1e-14), (np.float32, 1e-5)):
+            G = construir_matriz_g(s, x_ref, dtype=dtype)
+            for fn in (qr_householder, qr_mgs):
+                Q, R = fn(G)
+                self.assertEqual(Q.dtype, dtype)
+                self.assertEqual(R.dtype, dtype)
+                np.testing.assert_allclose(Q @ R, G, rtol=tol, atol=tol)
+                np.testing.assert_allclose(np.tril(R, k=-1), 0.0, atol=tol)
 
 
 class TestGaussNewton(unittest.TestCase):
