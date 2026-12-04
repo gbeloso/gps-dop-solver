@@ -5,13 +5,14 @@
 
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[brazil]{babel}
+\usepackage[brazilian]{babel}
 \usepackage{lmodern}
 \usepackage{geometry}
 \geometry{top=2.5cm,bottom=2.5cm,left=3cm,right=2cm}
 \usepackage{setspace}
 \onehalfspacing
 \usepackage{graphicx}
+\graphicspath{{figs/}{../figs/}}
 \usepackage{booktabs}
 \usepackage{amsmath,amssymb}
 \usepackage{float}
@@ -41,10 +42,11 @@
 }
 
 % Edite os campos abaixo
-\newcommand{\TituloRelatorio}{Título do trabalho}
+\newcommand{\TituloRelatorio}{Cálculo Numérico aplicado ao GPS: resolução de sistemas não lineares e trilateração espacial
+}
 \newcommand{\Disciplina}{Cálculo Numérico}
 \newcommand{\Universidade}{Universidade Federal de São Paulo (UNIFESP)}
-\newcommand{\Curso}{Nome do curso}
+\newcommand{\Curso}{Bacharelado Interdisciplinar em Ciência e Tecnologia}
 \newcommand{\Ano}{2026}
 
 \begin{document}
@@ -66,9 +68,10 @@
         \centering
         \textbf{Integrantes}\\[0.4cm]
         % Liste os integrantes em ordem alfabética, se essa for a orientação docente.
-        Nome Sobrenome\\
-        Nome Sobrenome\\
-        Nome Sobrenome
+        Gabriel Augusto Mendoça Veloso\\
+        João Vitor Mota do Amaral\\
+        João Marcelo Constantino Nordemann\\
+        Rafael do Santos Parisi
     \end{minipage}
     \vfill
     {\large São José dos Campos\par}
@@ -79,91 +82,521 @@
 \newpage
 
 \section{Introdução}
-Apresente o problema estudado, sua motivação e a organização do relatório. Explique por que o método numérico escolhido é adequado ao problema.
+Os sistemas globais de navegação por satélite (GNSS), entre os quais se destaca o \textit{Global Positioning System} (GPS), permitem determinar a posição tridimensional $\mathbf{x} = (x, y, z)^\top \in \mathbb{R}^3$ de um receptor a partir de sinais emitidos por satélites em órbita \cite{enge1994,strang1997}. Na prática, o receptor mede o tempo aparente de propagação do sinal até cada satélite $i$ e converte essa medida em uma pseudodistância, que difere da distância euclidiana exata devido à falta de sincronização entre o relógio do receptor e o dos satélites, bem como a ruídos de medição \cite{enge1994,strang1997}. Incorporando o viés do relógio multiplicado pela velocidade da luz como uma quarta incógnita escalar $b \in \mathbb{R}$, o problema de trilateração é modelado pelo sistema não linear
+\[
+\rho_i = \|\mathbf{x} - \mathbf{s}_i\|_2 + b + \varepsilon_i, \qquad i = 1, \dots, n,
+\]
+em que $\mathbf{s}_i \in \mathbb{R}^3$ denota a posição conhecida do $i$-ésimo satélite, $\rho_i$ é a pseudodistância observada e $\varepsilon_i$ representa o erro de medição \cite{strang1997}. Para determinar as quatro incógnitas $(\mathbf{x}, b)$, são necessários ao menos $n = 4$ satélites visíveis; quando $n > 4$, o sistema torna-se sobredeterminado.
+
+Como a relação entre as pseudodistâncias e as coordenadas do receptor é não linear e os dados contêm ruído, a resolução direta por inversão linear não é aplicável. O método de Gauss--Newton é particularmente adequado a esse problema por tratar-se de mínimos quadrados não lineares: a partir de uma estimativa inicial $(\mathbf{x}_k, b_k)$, lineariza-se o sistema em torno do estado atual e resolve-se, a cada iteração, o problema linear de mínimos quadrados $G\Delta \approx \mathbf{r}$, em que cada linha da matriz de geometria $G \in \mathbb{R}^{n \times 4}$ é $G_i = [-\mathbf{u}_i^\top,\; 1]$, com $\mathbf{u}_i = (\mathbf{s}_i - \mathbf{x}_k)/\|\mathbf{s}_i - \mathbf{x}_k\|_2$ \cite{strang1997,burden2016}. Essa formulação permite tanto estimar a posição em sistemas determinados e sobredeterminados quanto empregar métodos numericamente estáveis, como a fatoração QR, em alternativa às equações normais \cite{burden2016}.
+
+A motivação deste trabalho reside no fato de que a acurácia do posicionamento GPS depende fortemente não apenas do nível de ruído $\sigma$ nas pseudodistâncias, mas também da disposição espacial dos satélites em relação ao receptor. Na engenharia de navegação, essa sensibilidade geométrica é quantificada por métricas de Diluição de Precisão (\textit{Dilution of Precision} -- DOP), definidas a partir da matriz de covariância normalizada $Q = (G^\top G)^{-1}$, em especial $\mathrm{GDOP} = \sqrt{\operatorname{tr}(Q)}$, $\mathrm{PDOP} = \sqrt{Q_{11} + Q_{22} + Q_{33}}$ e $\mathrm{HDOP} = \sqrt{Q_{11} + Q_{22}}$ \cite{enge1994,strang1997}. Sob a ótica do Cálculo Numérico, o mesmo fenômeno relaciona-se ao número de condição espectral $\kappa_2(G)$, que governa a amplificação de perturbações e erros de arredondamento na resolução dos sistemas lineares associados \cite{burden2016}.
+
+Para investigar esses aspectos de maneira sistemática, o relatório está organizado em torno de três eixos experimentais: o \textbf{Eixo~A} analisa a relação entre as métricas DOP, o número de condição $\kappa_2(G)$ e a propagação estocástica de erros via simulação de Monte Carlo; o \textbf{Eixo~B} compara a estabilidade numérica das equações normais frente à fatoração QR (Householder e Gram--Schmidt modificado) em precisão simples (\texttt{float32}) e dupla (\texttt{float64}) sob condicionamento crescente; e o \textbf{Eixo~C} estuda a convergência do método de Gauss--Newton, incluindo a sensibilidade à estimativa inicial, a ordem empírica de convergência, o critério de parada, geometrias degeneradas de não convergência e a existência da solução espúria. As seções seguintes apresentam os objetivos do trabalho, a fundamentação teórica e os algoritmos adotados, a implementação computacional, os experimentos numéricos, a análise crítica dos resultados e as conclusões.
+
 
 \section{Objetivos}
 \subsection{Objetivo geral}
-Descreva o objetivo principal do trabalho.
+Analisar numericamente o problema de trilateração por pseudodistâncias do GPS na estimação conjunta da posição tridimensional $\mathbf{x} \in \mathbb{R}^3$ e do viés do relógio $b \in \mathbb{R}$ via método de Gauss--Newton, investigando a relação entre a geometria dos satélites (métricas DOP), o número de condição $\kappa_2(G)$, a estabilidade de métodos lineares de mínimos quadrados e a convergência do solver não linear \cite{strang1997,enge1994,burden2016}.
 
 \subsection{Objetivos específicos}
-Liste os objetivos específicos, como implementar o método, testar sua precisão e analisar seu desempenho computacional.
+\begin{enumerate}
+    \item \textbf{Eixo~A (DOP, condicionamento e propagação de erros):} calcular $\mathrm{GDOP}$, $\mathrm{PDOP}$, $\mathrm{HDOP}$ e $\kappa_2(G)$ para geometrias favorável e desfavorável, verificar a consistência entre $Q = (G^\top G)^{-1}$ e a decomposição em valores singulares (SVD) e validar, por simulação de Monte Carlo, a propagação estocástica de erros prevista por $\mathrm{PDOP}\cdot\sigma$, $\mathrm{HDOP}\cdot\sigma$ e $\mathrm{GDOP}\cdot\sigma$ \cite{strang1997,enge1994}.
+    \item \textbf{Eixo~B (equações normais versus fatoração QR):} implementar e comparar as equações normais (eliminação gaussiana com pivoteamento parcial), a fatoração QR por reflexões de Householder e a fatoração QR por Gram--Schmidt modificado (MGS) em precisão simples (\texttt{float32}) e dupla (\texttt{float64}) sob condicionamento $\kappa_2(G)$ crescente, avaliando erro relativo, perda de ortogonalidade e limiares de degradação numérica \cite{burden2016}.
+    \item \textbf{Eixo~C (convergência de Gauss--Newton e casos extremos):} implementar o método de Gauss--Newton com histórico por iteração ($\|\Delta_k\|_2$, $\|\mathbf{r}_k\|_2$ e erro em relação à solução de referência) para partidas no centro da Terra e a $10\,\text{km}$, justificar o critério de parada, estimar a ordem empírica de convergência diretamente dos dados e investigar geometrias de não convergência (quase coplanares, quase colineares e repetidas) bem como a solução espúria e sua região de partida.
+\end{enumerate}
 
 \section{Fundamentação teórica}
-Apresente os conceitos matemáticos necessários, as hipóteses e o método numérico utilizado. Descreva as etapas do algoritmo e cite as fontes consultadas.
 
 \subsection{Descrição do método}
-Explique o procedimento numérico. Inclua fórmulas, condições de aplicação, critérios de parada e possíveis limitações.
+O problema de posicionamento por GPS consiste em estimar a posição tridimensional do receptor $\mathbf{x}_{\mathrm{real}} \in \mathbb{R}^3$ e o viés do seu relógio (multiplicado pela velocidade da luz) $b_{\mathrm{real}} \in \mathbb{R}$ a partir das posições conhecidas $\mathbf{s}_1, \dots, \mathbf{s}_n \in \mathbb{R}^3$ de $n \ge 4$ satélites \cite{enge1994,strang1997}. A fundamentação articula três aspectos complementares: propagação estocástica de erros e métricas DOP (Eixo~A), condicionamento numérico e métodos lineares de mínimos quadrados (Eixo~B) e convergência do método iterativo de Gauss--Newton (Eixo~C).
+
+\subsubsection*{Modelo matemático e hipóteses estatísticas}
+Para cada satélite $i = 1, \dots, n$, a pseudodistância medida $\rho_i$ é modelada por \cite{strang1997}:
+\[
+\rho_i = \|\mathbf{x}_{\mathrm{real}} - \mathbf{s}_i\|_2 + b_{\mathrm{real}} + \varepsilon_i,
+\]
+em que $\boldsymbol{\varepsilon} = [\varepsilon_1, \dots, \varepsilon_n]^\top$ é o vetor de erros de medição. Para a análise estatística da propagação de incertezas, adotam-se três hipóteses idealizadas: média nula ($\mathbb{E}[\varepsilon_i] = 0$), variância constante ($\operatorname{Var}(\varepsilon_i) = \sigma^2$) e independência entre canais ($\operatorname{Cov}(\varepsilon_i, \varepsilon_j) = 0$ para $i \neq j$), sintetizadas matricialmente por \cite{strang1997}:
+\[
+\mathbb{E}[\boldsymbol{\varepsilon}] = \mathbf{0}, \qquad \operatorname{Cov}(\boldsymbol{\varepsilon}) = \mathbb{E}[\boldsymbol{\varepsilon}\boldsymbol{\varepsilon}^\top] = \sigma^2 I_n.
+\]
+
+\subsubsection*{Linearização, matriz de geometria e demonstração de $\mathrm{RMS}_{\mathrm{pos}} = \sigma \cdot \mathrm{PDOP}$}
+Definindo o vetor de parâmetros $\boldsymbol{\theta} = [\mathbf{x}^\top,\; b]^\top \in \mathbb{R}^4$, o vetor de erro de estimação $\mathbf{e} = \hat{\boldsymbol{\theta}} - \boldsymbol{\theta}_{\mathrm{real}} = [e_x, e_y, e_z, e_b]^\top$ e a pseudodistância prevista $\hat{\rho}_i(\mathbf{x}, b) = \|\mathbf{x} - \mathbf{s}_i\|_2 + b$, observa-se que o resíduo na solução verdadeira satisfaz $r_i(\mathbf{x}_{\mathrm{real}}, b_{\mathrm{real}}) = \rho_i - \hat{\rho}_i(\mathbf{x}_{\mathrm{real}}, b_{\mathrm{real}}) = \varepsilon_i$. Expandindo $\hat{\rho}_i$ em série de Taylor de primeira ordem em torno de $\boldsymbol{\theta}_{\mathrm{real}}$ e utilizando $\frac{\partial \hat{\rho}_i}{\partial \mathbf{x}} = -\mathbf{u}_i^\top$ e $\frac{\partial \hat{\rho}_i}{\partial b} = 1$, obtém-se a matriz de geometria $G \in \mathbb{R}^{n \times 4}$ com linhas \cite{strang1997}:
+\[
+G_i = \begin{bmatrix} -\mathbf{u}_i^\top & 1 \end{bmatrix}, \qquad \mathbf{u}_i = \frac{\mathbf{s}_i - \mathbf{x}_{\mathrm{real}}}{\|\mathbf{s}_i - \mathbf{x}_{\mathrm{real}}\|_2},
+\]
+de modo que $\mathbf{r}(\hat{\boldsymbol{\theta}}) \approx \boldsymbol{\varepsilon} - G\mathbf{e}$. No ponto estimado por mínimos quadrados, minimiza-se $\|G\mathbf{e} - \boldsymbol{\varepsilon}\|_2^2$. Derivando em relação a $\mathbf{e}$ e igualando a zero, obtêm-se as equações normais $G^\top G\,\mathbf{e} = G^\top \boldsymbol{\varepsilon}$ \cite{burden2016}. Sob a hipótese de posto completo de coluna ($\operatorname{posto}(G) = 4$), a matriz $G^\top G$ é inversível e
+\[
+\mathbf{e} = A\boldsymbol{\varepsilon}, \qquad A = (G^\top G)^{-1} G^\top.
+\]
+Como $A$ é determinística para uma constelação fixa, $\mathbb{E}[\mathbf{e}] = A\,\mathbb{E}[\boldsymbol{\varepsilon}] = \mathbf{0}$. Usando a simetria de $G^\top G$, tem-se $A^\top = G(G^\top G)^{-1}$ e, portanto:
+\[
+\operatorname{Cov}(\mathbf{e}) = \mathbb{E}[\mathbf{e}\mathbf{e}^\top] = A\,\mathbb{E}[\boldsymbol{\varepsilon}\boldsymbol{\varepsilon}^\top]A^\top = \sigma^2 (G^\top G)^{-1} G^\top G (G^\top G)^{-1} = \sigma^2 Q,
+\]
+em que $Q = (G^\top G)^{-1}$ \cite{strang1997}. Os elementos diagonais de $Q$ determinam as variâncias $\operatorname{Var}(e_x) = \sigma^2 Q_{11}$, $\operatorname{Var}(e_y) = \sigma^2 Q_{22}$, $\operatorname{Var}(e_z) = \sigma^2 Q_{33}$ e $\operatorname{Var}(e_b) = \sigma^2 Q_{44}$. Definindo as métricas de Diluição de Precisão \cite{enge1994,strang1997}:
+\[
+\mathrm{GDOP} = \sqrt{\operatorname{tr}(Q)}, \qquad \mathrm{PDOP} = \sqrt{Q_{11} + Q_{22} + Q_{33}}, \qquad \mathrm{HDOP} = \sqrt{Q_{11} + Q_{22}},
+\]
+segue diretamente para o erro espacial $\mathbf{e}_{\mathrm{pos}} = [e_x, e_y, e_z]^\top$ que:
+\[
+\mathrm{RMS}_{\mathrm{pos}} = \sqrt{\mathbb{E}\!\left[\|\mathbf{e}_{\mathrm{pos}}\|_2^2\right]} = \sqrt{\operatorname{Var}(e_x) + \operatorname{Var}(e_y) + \operatorname{Var}(e_z)} = \sigma\sqrt{Q_{11} + Q_{22} + Q_{33}} = \sigma \cdot \mathrm{PDOP}.
+\]
+Analogamente, $\mathrm{RMS}_{\mathrm{horiz}} = \sigma \cdot \mathrm{HDOP}$ e $\mathrm{RMS}_{4\mathrm{D}} = \sigma \cdot \mathrm{GDOP}$.
+
+\subsubsection*{Condicionamento numérico, SVD e métodos lineares de mínimos quadrados}
+Seja $G = U\Sigma V^\top$ a decomposição em valores singulares (SVD) reduzida de $G$ (posto 4), com valores singulares $\sigma_1 \ge \sigma_2 \ge \sigma_3 \ge \sigma_4 > 0$, $U^\top U = I_4$ e $V^\top V = V V^\top = I_4$ \cite{burden2016}. Então $G^\top G = V \Sigma^2 V^\top$ e $Q = (G^\top G)^{-1} = V \Sigma^{-2} V^\top$. Da invariância do traço por semelhança ortogonal e da definição de norma espectral, demonstram-se duas identidades centrais:
+\[
+\mathrm{GDOP} = \sqrt{\operatorname{tr}(Q)} = \sqrt{\sum_{j=1}^{4} \frac{1}{\sigma_j^2}}, \qquad \kappa_2(G) = \frac{\sigma_1}{\sigma_4} \implies \kappa_2(G^\top G) = \frac{\sigma_1^2}{\sigma_4^2} = \kappa_2(G)^2.
+\]
+Como $\kappa_2(G^\top G) = \kappa_2(G)^2$, formar explicitamente $G^\top G$ pode dobrar a perda de dígitos significativos em aritmética de ponto flutuante \cite{burden2016}. Por isso, comparam-se três métodos para resolver $\min_{\Delta} \|G\Delta - \mathbf{r}\|_2$ \cite{burden2016}:
+\begin{itemize}
+    \item \textbf{Equações normais:} monta $G^\top G$ e $G^\top \mathbf{r}$ e resolve o sistema $4 \times 4$ por eliminação gaussiana com pivoteamento parcial e substituição regressiva.
+    \item \textbf{Fatoração QR por reflexões de Householder:} aplica transformações ortogonais à esquerda para obter $G = QR$ ($Q^\top Q = I_4$, $R$ triangular superior) e resolve $R\Delta = Q^\top \mathbf{r}$ por substituição regressiva, preservando $\kappa_2(R) = \kappa_2(G)$.
+    \item \textbf{Fatoração QR por Gram--Schmidt modificado (MGS):} ortogonaliza sequencialmente as colunas de $G$; embora reduza o cancelamento em relação ao Gram--Schmidt clássico, pode sofrer perda de ortogonalidade $\|Q^\top Q - I_4\|_2$ proporcional a $\varepsilon_{\mathrm{mach}}\,\kappa_2(G)$ em problemas severamente mal condicionados (afirmação a ser demonstrada formalmente; verificada numericamente no Eixo~B).
+\end{itemize}
+
+\subsubsection*{Método de Gauss--Newton, ordem de convergência e solução espúria}
+Para resolver o sistema não linear sem assumir aproximação prévia à solução verdadeira, minimiza-se $\Phi(\boldsymbol{\theta}) = \frac{1}{2}\sum_{i=1}^n r_i(\boldsymbol{\theta})^2$, com $r_i(\mathbf{x}, b) = \rho_i - (\|\mathbf{x} - \mathbf{s}_i\|_2 + b)$. A cada iteração $k$, o método de Gauss--Newton lineariza $\mathbf{r}$ em torno de $\boldsymbol{\theta}^{(k)}$ e resolve o passo $\Delta^{(k)} = \arg\min_{\Delta} \|G(\mathbf{x}^{(k)})\Delta - \mathbf{r}(\boldsymbol{\theta}^{(k)})\|_2^2$, atualizando $\boldsymbol{\theta}^{(k+1)} = \boldsymbol{\theta}^{(k)} + \Delta^{(k)}$ \cite{strang1997,burden2016}. Adota-se o critério de parada $\|\Delta^{(k)}\|_2 < \mathrm{tol}_{\mathrm{passo}}$ (padrão $10^{-6}\,\text{m}$, com limite máximo de $50$ iterações), adequado tanto para sistemas determinados quanto sobredeterminados ruidosos, nos quais $\|\mathbf{r}\|_2$ não se anula.
+
+O Hessiano exato de $\Phi$ é $\nabla^2 \Phi(\boldsymbol{\theta}) = G(\mathbf{x})^\top G(\mathbf{x}) - \sum_{i=1}^n r_i(\boldsymbol{\theta}) H_i(\mathbf{x})$, onde o bloco espacial de $H_i$ é $(I_3 - \mathbf{u}_i\mathbf{u}_i^\top)/\|\mathbf{s}_i - \mathbf{x}\|_2$. Como Gauss--Newton retém apenas $G^\top G$, o método coincide assintoticamente com Newton quando $\mathbf{r}(\boldsymbol{\theta}^*) = \mathbf{0}$ (convergência quadrática local sob posto completo, afirmação a ser demonstrada formalmente) e apresenta taxa linear dependente da razão $|r_i|/\|\mathbf{s}_i - \mathbf{x}\|_2$ quando o resíduo ótimo é não nulo (afirmação a ser demonstrada formalmente). A ordem empírica local é estimada diretamente dos dados por $p_k = \ln(e_k / e_{k-1}) / \ln(e_{k-1} / e_{k-2})$ acima do piso de arredondamento.
+
+Por fim, no caso exato sem ruído com $n = 4$ satélites não coplanares, elevar ao quadrado $\|\mathbf{x} - \mathbf{s}_i\|_2 = \rho_i - b$ (exigindo $\rho_i - b \ge 0$) e subtrair a equação $i = 0$ das equações $i = 1, 2, 3$ elimina os termos quadráticos $\|\mathbf{x}\|_2^2$ e $b^2$, produzindo um sistema linear $2(\mathbf{s}_i - \mathbf{s}_0)^\top \mathbf{x} = c_i + 2(\rho_i - \rho_0)b$ cuja solução define uma reta afim $\mathbf{x}(b) = \mathbf{a} + \mathbf{d}b$ \cite{strang1997}. Substituindo $\mathbf{x}(b)$ na equação $i = 0$, obtém-se a equação quadrática
+\[
+(\|\mathbf{d}\|_2^2 - 1)b^2 + 2\big((\mathbf{a} - \mathbf{s}_0)^\top \mathbf{d} + \rho_0\big)b + \big(\|\mathbf{a} - \mathbf{s}_0\|_2^2 - \rho_0^2\big) = 0,
+\]
+que admite até duas raízes reais. Quando ambas satisfazem $\rho_i - b \ge 0$ para todo $i$, existe uma \textbf{solução espúria} matematicamente exata (tipicamente fora da superfície terrestre ou acima da órbita), descartada por plausibilidade física \cite{strang1997,enge1994}.
 
 \subsection{Algoritmo}
-Descreva as etapas do algoritmo em linguagem natural ou pseudocódigo. Se for útil, inclua o código-fonte em apêndice ou no repositório indicado na Seção \ref{sec:codigo}.
+O solver central de Gauss--Newton (comum aos Eixos~A e C) é resumido a seguir em linguagem natural; o código-fonte completo encontra-se no repositório indicado na Seção~\ref{sec:codigo}.
+
+\begin{enumerate}
+    \item \textbf{Entrada:} posições dos satélites $\{\mathbf{s}_i\}_{i=1}^n$, pseudodistâncias $\boldsymbol{\rho}$, estimativa inicial $(\mathbf{x}^{(0)}, b^{(0)})$, método linear (\texttt{ne}, \texttt{qr\_hh} ou \texttt{qr\_mgs}), precisão (\texttt{float32} ou \texttt{float64}), tolerância $\mathrm{tol}_{\mathrm{passo}}$ e limite $k_{\max}$.
+    \item \textbf{Laço iterativo ($k = 0, 1, \dots, k_{\max} - 1$):}
+    \begin{enumerate}
+        \item Para cada satélite $i$, calcular $\mathbf{d}_i = \mathbf{s}_i - \mathbf{x}^{(k)}$ e $\|\mathbf{d}_i\|_2$ (interromper por divergência caso $\|\mathbf{d}_i\|_2 = 0$).
+        \item Montar o versor $\mathbf{u}_i = \mathbf{d}_i / \|\mathbf{d}_i\|_2$, a linha $G_i = [-\mathbf{u}_i^\top,\; 1]$ e o resíduo $r_i = \rho_i - (\|\mathbf{d}_i\|_2 + b^{(k)})$.
+        \item Resolver $\min_{\Delta} \|G\Delta - \mathbf{r}\|_2$ pelo solver linear selecionado (interromper por matriz singular se o pivô ou diagonal de $R$ anular-se, ou por divergência se $\Delta$ contiver valores não finitos).
+        \item Atualizar $\mathbf{x}^{(k+1)} = \mathbf{x}^{(k)} + \Delta_{1:3}$ e $b^{(k+1)} = b^{(k)} + \Delta_4$, registrando $(\mathbf{x}^{(k+1)}, b^{(k+1)}, \|\Delta\|_2, \|\mathbf{r}\|_2)$.
+        \item Se $\|\Delta\|_2 < \mathrm{tol}_{\mathrm{passo}}$, encerrar com convergência (\texttt{tol\_passo}).
+    \end{enumerate}
+    \item \textbf{Encerramento:} caso o laço atinja $k_{\max}$ sem satisfazer a tolerância, retornar o último estado com motivo \texttt{max\_iter}.
+\end{enumerate}
+
+Os três eixos experimentais utilizam essa infraestrutura da seguinte forma:
+\begin{itemize}
+    \item \textbf{Eixo~A:} constrói $G$ para constelações favorável e desfavorável, calcula $Q = (G^\top G)^{-1}$, $\mathrm{GDOP}$, $\mathrm{PDOP}$, $\mathrm{HDOP}$ e $\kappa_2(G)$ (validando $\mathrm{GDOP}$ via SVD) e executa realizações independentes de Monte Carlo com ruído gaussiano $\mathcal{N}(0, \sigma^2)$, resolvendo cada realização por Gauss--Newton (\texttt{qr\_hh}) para comparar o RMSE empírico com $\mathrm{PDOP}\cdot\sigma$, $\mathrm{HDOP}\cdot\sigma$ e $\mathrm{GDOP}\cdot\sigma$.
+    \item \textbf{Eixo~B:} gera uma família determinística de geometrias de 6 satélites com perturbação angular decrescente $\Delta\mathrm{el}$ (aumentando $\kappa_2(G)$) e resolve $G\Delta \approx \mathbf{r}$ em \texttt{float32} e \texttt{float64} por equações normais, QR Householder e QR MGS, medindo erro relativo contra referência em \texttt{float64}, $\kappa_2(G^\top G)/\kappa_2(G)^2$ e perda de ortogonalidade $\|Q^\top Q - I_4\|_2$.
+    \item \textbf{Eixo~C:} executa Gauss--Newton (\texttt{qr\_hh}, \texttt{float64}) a partir do centro da Terra e a $10\,\text{km}$ da solução (com e sem ruído), estima ordens locais $p_k$, realiza varreduras de $\mathrm{tol}_{\mathrm{passo}}$ e $k_{\max}$, testa geometrias degeneradas (anel quase coplanar, satélites quase colineares e repetidos) e calcula raízes algébricas e bacias de atração 1D/2D para a solução espúria.
+\end{itemize}
 
 \section{Implementação computacional}
-Informe a linguagem de programação, bibliotecas, ambiente de execução e decisões de implementação. Explique como o método foi traduzido para código e quais tolerâncias ou parâmetros foram utilizados.
+O projeto foi implementado em \textbf{Python~3}, utilizando \texttt{NumPy} para álgebra linear e geração de números pseudoaleatórios (\texttt{np.random.default\_rng}), \texttt{Matplotlib} para geração de figuras vetoriais (PDF) e matriciais (PNG 300~dpi) e o módulo padrão \texttt{unittest} para verificação automatizada. Conforme registrado nos logs de execução, os experimentos dos Eixos~A e B foram executados em Python~3.14.7 com NumPy~2.5.5 (\texttt{exp0\_montecarlo.log} e \texttt{experiments\_B.log}), enquanto os experimentos do Eixo~C foram executados em Python~3.11.6 com NumPy~1.26.2 (\texttt{experiments\_C.log}).
 
-\subsection{Trecho de código (opcional)}
-\begin{lstlisting}[language=Python,caption={Exemplo de estrutura de código em Python}]
-# Substitua este exemplo pelo código do trabalho
-def metodo_numerico(dados):
-    # implementar o método
-    resultado = None
-    return resultado
+A base de código está organizada de forma modular no diretório \texttt{src/}:
+\begin{itemize}
+    \item \texttt{src/geometry.py}: define as constantes padronizadas no SI (todas as distâncias, posições, resíduos, $\sigma$ e viés $b$ em metros; ângulos em graus), gera posições \textbf{sintéticas} de satélites a partir de pares $(\text{azimute}, \text{elevação})$ e raio orbital nominal $R_{\text{órbita}} = 26\,560\,000\,\text{m}$ (sem uso nem invenção de efemérides reais) e monta a matriz de geometria $G$ e o vetor de resíduos $\mathbf{r}$.
+    \item \texttt{src/dop.py}: calcula $Q = (G^\top G)^{-1}$, $\mathrm{GDOP}$, $\mathrm{PDOP}$, $\mathrm{HDOP}$, $\kappa_2(G)$ e $\mathrm{GDOP}$ via SVD para verificação cruzada \cite{strang1997,enge1994}.
+    \item \texttt{src/solvers.py}: implementa de forma própria, preservando rigorosamente o tipo numérico (\texttt{float32} ou \texttt{float64}, sem promoção implícita), os três resolvedores lineares de mínimos quadrados: equações normais com eliminação gaussiana e pivoteamento parcial (\texttt{ne}), fatoração QR por reflexões de Householder (\texttt{qr\_hh}) e fatoração QR por Gram--Schmidt modificado (\texttt{qr\_mgs}), além do diagnóstico de perda de ortogonalidade $\|Q^\top Q - I_4\|_2$ \cite{burden2016}. As rotinas \texttt{np.linalg.lstsq} e \texttt{np.linalg.svd} são utilizadas exclusivamente como referência externa e diagnóstico.
+    \item \texttt{src/gauss\_newton.py}: implementa o laço iterativo de Gauss--Newton (\texttt{resolver\_gauss\_newton}), registrando o histórico completo por iteração e os motivos de parada (\texttt{tol\_passo}, \texttt{max\_iter}, \texttt{matriz\_singular} e \texttt{divergencia}).
+    \item \texttt{src/montecarlo.py}, \texttt{src/experiments\_A.py}, \texttt{src/experiments\_B.py}, \texttt{src/experiments\_C.py} e \texttt{src/plot\_figures.py}: orquestram os experimentos dos três eixos, exportam os resultados em arquivos CSV e logs em \texttt{results/} e geram as figuras em \texttt{figs/}.
+\end{itemize}
+
+Como decisões principais de implementação, adotou-se a posição verdadeira do receptor no Polo Norte, $\mathbf{x}_{\mathrm{real}} = (0,\; 0,\; 6\,371\,000)^\top\,\text{m}$, de modo que o plano $(x_1, x_2)$ coincida com o plano horizontal local e $+x_3$ com a vertical, com viés padrão $b_{\mathrm{real}} = 3\,000\,\text{m}$. Para reprodutibilidade, todas as simulações empregam sementes fixas por eixo (\texttt{42} na validação/Monte Carlo, \texttt{101} no Eixo~A, \texttt{202} no Eixo~B e \texttt{303} no Eixo~C). O solver não linear utiliza por padrão $\mathrm{tol}_{\mathrm{passo}} = 10^{-6}\,\text{m}$, $k_{\max} = 50$ e fatoração QR por Householder em \texttt{float64}. A integridade da implementação é verificada por 10 testes unitários em \texttt{tests/} (validação de versores, invariância do raio orbital, métricas DOP/SVD, preservação de \texttt{float32}, reconstrução QR, convergência de Gauss--Newton, estimativa de ordem e bacia da raiz espúria).
+
+\subsection{Trecho de código}
+A Listagem~\ref{lst:gauss_newton} apresenta o núcleo do método de Gauss--Newton implementado em \texttt{src/gauss\_newton.py}, responsável por montar o sistema linearizado a cada passo, delegar a resolução ao solver linear configurado e verificar os critérios de parada e falha numérica.
+
+\begin{lstlisting}[language=Python,label={lst:gauss_newton},caption={Núcleo do método de Gauss--Newton em \texttt{src/gauss\_newton.py}.}]
+def resolver_gauss_newton(
+    satelites_m, rho_m, x_inicial_m, b_inicial_m=0.0,
+    metodo_linear="qr_hh", dtype=np.float64,
+    tol_passo_m=1e-6, max_iter=50,
+):
+    s = np.asarray(satelites_m, dtype=np.float64)
+    rho = np.asarray(rho_m, dtype=np.float64)
+    x_est = np.array(x_inicial_m, dtype=np.float64, copy=True)
+    b_est = float(b_inicial_m)
+    historico = []
+
+    for it in range(1, max_iter + 1):
+        G, r = montar_sistema_linear(s, rho, x_est, b_est, dtype=dtype)
+        res_norm = float(np.linalg.norm(r.astype(np.float64)))
+        try:
+            delta = resolver_passo(G, r, metodo=metodo_linear)
+        except np.linalg.LinAlgError:
+            return ResultadoGaussNewton(
+                x_est, b_est, False, "matriz_singular", it, historico
+            )
+
+        delta64 = np.asarray(delta, dtype=np.float64)
+        if not np.all(np.isfinite(delta64)):
+            return ResultadoGaussNewton(
+                x_est, b_est, False, "divergencia", it, historico
+            )
+
+        delta_norm = float(np.linalg.norm(delta64))
+        x_est = x_est + delta64[:3]
+        b_est = b_est + float(delta64[3])
+        historico.append(RegistroIteracao(it, x_est.copy(), b_est, delta_norm, res_norm))
+
+        if delta_norm < tol_passo_m:
+            return ResultadoGaussNewton(
+                x_est, b_est, True, "tol_passo", it, historico
+            )
+
+    return ResultadoGaussNewton(
+        x_est, b_est, False, "max_iter", max_iter, historico
+    )
 \end{lstlisting}
 
 \section{Experimentos numéricos}
-Descreva os problemas de teste, os dados utilizados, os valores iniciais, os parâmetros e as condições de execução. Os experimentos devem ser suficientemente documentados para permitir sua reprodução.
 
 \subsection{Configuração dos testes}
-Registre, quando aplicável, tolerância, número máximo de iterações, tamanho da malha, precisão aritmética, valores iniciais e critérios de parada.
+Os experimentos numéricos foram organizados nos três eixos complementares do projeto, adotando unidades padronizadas no SI (metros para posições, distâncias, resíduos, $\sigma$ e viés $b$; graus para ângulos). Em todos os eixos, o receptor verdadeiro situa-se no Polo Norte, $\mathbf{x}_{\mathrm{real}} = (0,\; 0,\; 6\,371\,000)^\top\,\text{m}$, com viés verdadeiro $b_{\mathrm{real}} = 3\,000\,\text{m}$. As posições dos satélites são \textbf{sintéticas}, geradas a partir de pares $(\text{azimute}, \text{elevação})$ e raio orbital nominal $R_{\text{órbita}} = 26\,560\,000\,\text{m}$ (sem uso nem invenção de efemérides reais).
+
+\subsubsection*{Eixo A -- Validação DOP e propagação estocástica de erros (Monte Carlo)}
+Avaliam-se duas constelações de $n = 4$ satélites: \textbf{Geometria Boa} ($(0^\circ, 85^\circ)$, $(0^\circ, 15^\circ)$, $(120^\circ, 15^\circ)$, $(240^\circ, 15^\circ)$) e \textbf{Geometria Ruim} ($(10^\circ, 70^\circ)$, $(25^\circ, 75^\circ)$, $(40^\circ, 72^\circ)$, $(55^\circ, 68^\circ)$). Para cada constelação, calculam-se $\mathrm{GDOP}$, $\mathrm{PDOP}$, $\mathrm{HDOP}$, $\kappa_2(G)$ e $\mathrm{GDOP}$ via SVD. Na simulação de Monte Carlo (\texttt{exp0\_montecarlo.log}), aplicam-se $N = 10\,000$ realizações independentes de ruído gaussiano $\mathcal{N}(0, \sigma^2)$ com $\sigma = 5\,\text{m}$ e semente \texttt{seed = 42}, resolvendo cada realização com Gauss--Newton (\texttt{qr\_hh}, \texttt{float64}, $\mathbf{x}^{(0)} = \mathbf{0}$, $b^{(0)} = 0$, $\mathrm{tol}_{\mathrm{passo}} = 10^{-6}\,\text{m}$, $k_{\max} = 50$) e registrando também a curva de convergência do RMSE em função de $N$.
+
+\subsubsection*{Eixo B -- Condicionamento e estabilidade de métodos lineares}
+Constrói-se uma família determinística de $n = 6$ satélites: cinco igualmente espaçados em azimute na elevação $30^\circ$ e um sexto satélite na elevação $30^\circ + \Delta\mathrm{el}$, variando $\Delta\mathrm{el}$ em $33$ pontos logaritmicamente espaçados de $60^\circ$ a $10^{-7}\,^\circ$ (\texttt{experiments\_B.log}). Para cada geometria, resolve-se $G\Delta \approx \mathbf{r}$ com $\Delta_{\mathrm{true}} = [100,\; -50,\; 200,\; 30]^\top\,\text{m}$ e $\mathbf{r} = G\Delta_{\mathrm{true}} + \boldsymbol{\varepsilon}$ ($\sigma = 5\,\text{m}$, \texttt{seed = 202}) pelos três métodos próprios (\texttt{ne}, \texttt{qr\_hh} e \texttt{qr\_mgs}) em \texttt{float32} e \texttt{float64}, tomando \texttt{np.linalg.lstsq} em \texttt{float64} como referência externa. Registram-se o erro relativo, o erro espacial, $\kappa_2(G^\top G)/\kappa_2(G)^2$, a perda de ortogonalidade $\|Q^\top Q - I_4\|_2$ e os limiares de divergência ($\text{erro rel.} \ge 1\%$) e falha ($\text{erro rel.} \ge 100\%$).
+
+\subsubsection*{Eixo C -- Convergência de Gauss--Newton, não convergência e solução espúria}
+Com \texttt{qr\_hh} em \texttt{float64}, $\mathrm{tol}_{\mathrm{passo}} = 10^{-6}\,\text{m}$, $k_{\max} = 50$, $\sigma \in \{0,\; 5\}\,\text{m}$ e \texttt{seed = 303} (\texttt{experiments\_C.log}), avaliam-se:
+\begin{itemize}
+    \item \textbf{C.1 e C.2:} constelações \texttt{boa} ($n=4$), \texttt{ruim} ($n=4$) e \texttt{oito} ($n=8$) com partida no centro da Terra ($\mathbf{x}^{(0)} = \mathbf{0}$, $b^{(0)} = 0$) e a $10\,\text{km}$ ($\mathbf{x}^{(0)} = (10\,000,\; 0,\; 6\,371\,000)^\top\,\text{m}$, $b^{(0)} = 0$), registrando $\|\Delta_k\|_2$, $\|\mathbf{r}_k\|_2$, erros e ordem empírica local $p_k$.
+    \item \textbf{C.3:} varredura de tolerâncias ($\{10^{-2}, 10^{-4}, 10^{-6}, 10^{-8}, 10^{-10}\}\,\text{m}$) e limites de iteração ($\{5, 10, 25, 50\}$) na constelação \texttt{oito}.
+    \item \textbf{C.4:} candidatos de não convergência --- anel quase coplanar (\texttt{anel\_delta}, $\delta \in \{1, 10^{-3}, 10^{-6}, 10^{-9}\}^\circ$), satélites distintos quase colineares com o receptor (\texttt{colinear\_delta}, $\delta \in \{1, 10^{-2}, 10^{-4}\}^\circ$) e satélites idênticos (\texttt{repetidos}).
+    \item \textbf{C.5:} busca algébrica exata de soluções espúrias em $2$ constelações oficiais e $64$ constelações sintéticas ($n = 4$, elevações entre $60^\circ$ e $85^\circ$, raios em $\pm 2\%$ de $R_{\text{órbita}}$), seguida de mapeamento 1D ($17$ pontos) e 2D ($31 \times 31 = 961$ pontos, com $b_0 = 0$) da bacia de atração no caso concreto selecionado (\texttt{busca\_07}).
+\end{itemize}
 
 \subsection{Resultados}
-Apresente tabelas, gráficos e comparações. Informe as unidades e explique as métricas utilizadas.
+
+\subsubsection*{Eixo A -- Métricas geométricas e simulação de Monte Carlo}
+A Tabela~\ref{tab:metricas_geom} sintetiza os valores extraídos de \texttt{exp0\_tabela\_validacao.csv}. A diferença entre o $\mathrm{GDOP}$ obtido por $Q = (G^\top G)^{-1}$ e pela SVD foi de $4{,}44 \times 10^{-16}$ na geometria boa e $5{,}50 \times 10^{-10}$ na geometria ruim.
 
 \begin{table}[H]
-\centering
-\caption{Modelo de tabela de resultados}
-\label{tab:resultados}
-\begin{tabular}{lrrr}
-\toprule
-Problema & Resultado numérico & Erro estimado & Iterações\\
-\midrule
-Teste 1 & 0,0000 & 0,0000 & 0\\
-Teste 2 & 0,0000 & 0,0000 & 0\\
-\bottomrule
-\end{tabular}
+    \centering
+    \caption{Métricas DOP, número de condição $\kappa_2(G)$ e verificação por SVD (\texttt{exp0\_tabela\_validacao.csv}).}
+    \label{tab:metricas_geom}
+    \begin{tabular}{lrr}
+        \toprule
+        \textbf{Métrica (adimensional)} & \textbf{Geometria Boa} & \textbf{Geometria Ruim} \\
+        \midrule
+        $\mathrm{GDOP}$ & $2{,}1502$ & $272{,}1871$ \\
+        $\mathrm{PDOP}$ & $1{,}9726$ & $193{,}9888$ \\
+        $\mathrm{HDOP}$ & $1{,}1954$ & $81{,}2264$ \\
+        $\kappa_2(G)$ & $3{,}8135$ & $766{,}1674$ \\
+        $\mathrm{GDOP}$ (SVD) & $2{,}1502$ & $272{,}1871$ \\
+        $|\mathrm{GDOP} - \mathrm{GDOP}_{\mathrm{SVD}}|$ & $4{,}44 \times 10^{-16}$ & $5{,}50 \times 10^{-10}$ \\
+        \bottomrule
+    \end{tabular}
 \end{table}
 
+A Tabela~\ref{tab:resultados_mc} apresenta o resumo da simulação de Monte Carlo para $N = 10\,000$ realizações (\texttt{exp0\_montecarlo\_resumo.csv}). Na geometria boa, todas as $10\,000$ realizações convergiram, com RMSE espacial de $9{,}8348\,\text{m}$ frente à previsão teórica $\mathrm{PDOP}\cdot\sigma = 9{,}8632\,\text{m}$ (erro relativo de $-0{,}29\%$). Na geometria ruim, $9\,976$ das $10\,000$ realizações convergiram, atingindo RMSE espacial de $971{,}8464\,\text{m}$ frente a $\mathrm{PDOP}\cdot\sigma = 969{,}9441\,\text{m}$ (erro relativo de $+0{,}20\%$). Sob o mesmo ruído ($\sigma = 5\,\text{m}$), a degradação geométrica amplificou o erro de posição em quase duas ordens de grandeza.
+
+\begin{table}[H]
+    \centering
+    \caption{Resultados da simulação de Monte Carlo ($N = 10\,000$, $\sigma = 5\,\text{m}$, \texttt{seed = 42}, \texttt{exp0\_montecarlo\_resumo.csv}).}
+    \label{tab:resultados_mc}
+    \begin{tabular}{lrr}
+        \toprule
+        \textbf{Métrica} & \textbf{Geometria Boa} & \textbf{Geometria Ruim} \\
+        \midrule
+        Realizações convergidas & $10\,000$ & $9\,976$ \\
+        Média de iterações & $6{,}00$ & $6{,}02$ \\
+        RMSE covariância 3D (m) & $9{,}8348$ & $971{,}8464$ \\
+        RMSE direto 3D (m) & $9{,}8349$ & $971{,}8813$ \\
+        $\mathrm{PDOP} \cdot \sigma$ (m) & $9{,}8632$ & $969{,}9441$ \\
+        Erro relativo PDOP (\%) & $-0{,}29$ & $+0{,}20$ \\
+        Viés médio 3D (m) & $0{,}1047$ & $12{,}7468$ \\
+        RMSE covariância horizontal 2D (m) & $6{,}0412$ & $406{,}5526$ \\
+        $\mathrm{HDOP} \cdot \sigma$ (m) & $5{,}9772$ & $406{,}1319$ \\
+        Erro relativo HDOP (\%) & $+1{,}07$ & $+0{,}10$ \\
+        RMSE covariância 4D (m) & $10{,}7240$ & $1\,363{,}6345$ \\
+        $\mathrm{GDOP} \cdot \sigma$ (m) & $10{,}7512$ & $1\,360{,}9356$ \\
+        Erro relativo GDOP (\%) & $-0{,}25$ & $+0{,}20$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsubsection*{Eixo B -- Equações normais versus fatoração QR}
+Na varredura de $33$ geometrias (\texttt{exp2\_ne\_vs\_qr.csv} e \texttt{exp2\_ne\_vs\_qr\_limiares.csv}), confirmou-se numericamente $\kappa_2(G^\top G)/\kappa_2(G)^2 \approx 1{,}0000$ em \texttt{float64} até $\kappa_2(G) \sim 10^6$, degradando-se para condicionamentos maiores por arredondamento dos menores valores singulares. A Tabela~\ref{tab:limiares_degradacao} resume os limiares de $\kappa_2(G)$ para divergência ($\text{erro rel.} \ge 1\%$), falha ($\text{erro rel.} \ge 100\%$) e descolamento de $10\times$ em relação a Householder. As tabelas completas por $\Delta\mathrm{el}$ em \texttt{float32} e \texttt{float64} constam no Apêndice (Tabelas~\ref{tab:resultados_f32} e \ref{tab:resultados_f64}).
+
+\begin{table}[H]
+    \centering
+    \caption{Limiares de $\kappa_2(G)$ para degradação dos solvers lineares (\texttt{exp2\_ne\_vs\_qr\_limiares.csv}).}
+    \label{tab:limiares_degradacao}
+    \begin{tabular}{llrrr}
+        \toprule
+        \textbf{Precisão} & \textbf{Método} & $\kappa_{\mathrm{div}}$ ($1\%$) & $\kappa_{\mathrm{falha}}$ ($100\%$) & $\kappa_{\mathrm{desc},10\times\mathrm{HH}}$ \\
+        \midrule
+        \texttt{float32} & Equações normais (\texttt{ne}) & $1{,}27 \times 10^{3}$ & $2{,}99 \times 10^{4}$ & $55{,}20$ \\
+        \texttt{float32} & QR Householder (\texttt{qr\_hh}) & $1{,}99 \times 10^{5}$ & $1{,}64 \times 10^{7}$ & --- \\
+        \texttt{float32} & QR MGS (\texttt{qr\_mgs}) & $8{,}47 \times 10^{3}$ & $7{,}07 \times 10^{5}$ & $55{,}20$ \\
+        \texttt{float64} & Equações normais (\texttt{ne}) & $3{,}12 \times 10^{7}$ & $3{,}90 \times 10^{8}$ & $360{,}82$ \\
+        \texttt{float64} & QR Householder (\texttt{qr\_hh}) & Não atingido & Não atingido & --- \\
+        \texttt{float64} & QR MGS (\texttt{qr\_mgs}) & Não atingido & Não atingido & $192{,}37$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Em \texttt{float32}, as equações normais passam a apresentar singularidade a partir de $\kappa_2(G) = 5{,}63 \times 10^4$, e o MGS sofre perda crescente de ortogonalidade (chegando a $9{,}95 \times 10^{-1}$ em $\Delta\mathrm{el} = 1{,}25 \times 10^{-6}\,^\circ$ e singularidade abaixo disso), enquanto QR Householder mantém $\|Q^\top Q - I_4\|_2 \sim 10^{-7}$ em \texttt{float32} e $\sim 10^{-15}$ em \texttt{float64}.
+
+\subsubsection*{Eixo C -- Convergência de Gauss--Newton, não convergência e solução espúria}
+A Tabela~\ref{tab:resultados_eixo_c} sintetiza os cenários principais de C.1 e as ordens locais válidas de C.2 (\texttt{experiments\_C.log}). Partindo do centro da Terra, todos os cenários bem-postos convergiram em $6$ iterações; partindo a $10\,\text{km}$, em $3$ iterações (\texttt{boa} e \texttt{oito}) ou $4$ iterações (\texttt{ruim}). Após o transiente inicial ($p_2 \approx 2{,}71\text{--}2{,}85$), as ordens locais medidas acima do piso numérico situaram-se em $p_3, p_4 \approx 1{,}99\text{--}2{,}00$ mesmo em \texttt{oito} com $\sigma = 5\,\text{m}$ (resíduo final $\|\mathbf{r}\| = 10{,}13\,\text{m}$), pois $|r_i|/\|\mathbf{s}_i - \mathbf{x}\|_2 \sim 5 \times 10^{-7} \ll 1$.
+
+\begin{table}[H]
+    \centering
+    \caption{Convergência e ordens empíricas locais de Gauss--Newton no Eixo~C (\texttt{experiments\_C.log}, \texttt{qr\_hh}/\texttt{float64}).}
+    \label{tab:resultados_eixo_c}
+    \begin{tabular}{lrrrl}
+        \toprule
+        \textbf{Cenário} & \textbf{Iter.} & \textbf{Erro pos. (m)} & $\|\mathbf{r}\|$ \textbf{(m)} & \textbf{Ordens locais válidas} $p_k$ \\
+        \midrule
+        \texttt{boa\_sigma0\_centro} & 6 & $1{,}92 \times 10^{-9}$ & $7{,}45 \times 10^{-9}$ & $[2{,}71;\; 1{,}99;\; 2{,}00]$ \\
+        \texttt{boa\_sigma0\_10km} & 3 & $5{,}89 \times 10^{-9}$ & $3{,}73 \times 10^{-9}$ & Menos de 3 estados úteis \\
+        \texttt{boa\_sigma5\_centro} & 6 & $4{,}3027$ & $5{,}27 \times 10^{-9}$ & $[2{,}71;\; 1{,}99;\; 2{,}00]$ \\
+        \texttt{ruim\_sigma0\_centro} & 6 & $1{,}82 \times 10^{-7}$ & $5{,}27 \times 10^{-9}$ & $[2{,}85;\; 2{,}00;\; 2{,}00]$ \\
+        \texttt{ruim\_sigma5\_centro} & 6 & $1\,009{,}31$ & $9{,}86 \times 10^{-9}$ & $[2{,}85;\; 2{,}00;\; 2{,}00]$ \\
+        \texttt{oito\_sigma0\_centro} & 6 & $3{,}85 \times 10^{-9}$ & $5{,}27 \times 10^{-9}$ & $[2{,}74;\; 2{,}00;\; 2{,}00]$ \\
+        \texttt{oito\_sigma5\_centro} & 6 & $11{,}0006$ & $10{,}1298$ & $[2{,}74;\; 2{,}00;\; 2{,}00]$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Na varredura de critério de parada (\textbf{C.3}, constelação \texttt{oito}, partida no centro), tolerâncias entre $10^{-2}$ e $10^{-8}\,\text{m}$ convergem em $5$--$6$ iterações sem alteração no erro físico ($11{,}0006\,\text{m}$ para $\sigma = 5\,\text{m}$). Contudo, apertar para $\mathrm{tol}_{\mathrm{passo}} = 10^{-10}\,\text{m}$ exige $16$ iterações com $\sigma = 0$ e atinge estagnação no limite de $50$ iterações com $\sigma = 5\,\text{m}$, justificando $\mathrm{tol}_{\mathrm{passo}} = 10^{-6}\,\text{m}$ acima do piso de arredondamento ($\sim 10^{-9}\,\text{m}$).
+
+Nos testes de não convergência (\textbf{C.4}), observou-se falha efetiva nos três grupos degenerados: (i) no anel quase coplanar, \texttt{anel\_0.001\_sigma0\_centro} e \texttt{anel\_1e-06\_sigma0\_10km} atingem $50$ iterações sem convergir (erro de $2{,}41 \times 10^7\,\text{m}$ neste último), enquanto \texttt{anel\_1e-06\_sigma5\_centro} diverge até matriz singular em $10$ iterações (erro de $5{,}58 \times 10^{19}\,\text{m}$, posto $3$); (ii) nos satélites quase colineares com o receptor, \texttt{colinear\_1\_sigma5} atinge $50$ iterações sem convergir (erro de $14\,790{,}77\,\text{m}$), \texttt{colinear\_0.01\_sigma5} diverge em $5$ iterações (matriz singular, posto $1$) e \texttt{colinear\_0.0001\_sigma0\_10km} diverge mesmo sem ruído em $5$ iterações (erro de $1{,}97 \times 10^{21}\,\text{m}$); (iii) satélites \texttt{repetidos} falham na iteração $1$ por matriz singular (posto $1$).
+
+Na investigação da solução espúria (\textbf{C.5}), $19$ das $64$ constelações de busca apresentaram duas raízes válidas nas equações originais. No caso concreto \texttt{busca\_07} (\texttt{exp3\_solucoes\_espurias.csv}), além da raiz verdadeira em $r = 6\,371{,}00\,\text{km}$, existe uma raiz espúria válida em $\mathbf{x}^{(1)} = (-5\,548\,442{,}24;\; -636\,698{,}20;\; 28\,678\,396{,}57)^\top\,\text{m}$ e $b^{(1)} = 16\,520\,771{,}49\,\text{m}$ ($r = 29\,217{,}14\,\text{km}$, fora da órbita nominal, resíduo de $7{,}45 \times 10^{-9}\,\text{m}$, $\kappa_2(G) = 23{,}423$). No mapeamento da região de partida com $b_0 = 0$ (\texttt{exp3\_bacia\_espuria.csv}): na varredura 1D ao longo da reta entre as duas raízes ($17$ pontos, $t \in [-0{,}2,\; 1{,}4]$), $3$ pontos convergiram à raiz espúria ($t \in \{0{,}9,\; 1{,}0,\; 1{,}1\}$, raios iniciais entre $26\,921$ e $31\,514\,\text{km}$) e $14$ à raiz verdadeira; na grade 2D ($31 \times 31 = 961$ pontos), $428$ convergiram à raiz verdadeira, $19$ à raiz espúria (concentrados acima da constelação orbital, com raios iniciais em $[19\,451{,}5;\; 42\,165{,}0]\,\text{km}$) e $514$ não convergiram.
+
 \subsection{Gráficos e figuras}
-Envie os arquivos de imagem ao Overleaf e atualize o nome no comando abaixo.
+As Figuras~\ref{fig:mc_erro_n} a \ref{fig:bacia_espuria} ilustram os resultados medidos nos arquivos CSV dos três eixos experimentais, geradas por \texttt{src/plot\_figures.py} e \texttt{src/experiments\_C.py}.
+
 \begin{figure}[H]
-\centering
-% Faça upload de figura.png para o projeto Overleaf.
-\includegraphics[width=0.75\textwidth]{figura.png}
-\caption{Descrição do gráfico ou da figura.}
-\label{fig:resultado}
-\small Fonte: elaboração própria.
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig1_montecarlo_erro_vs_n.pdf}
+    \caption{Convergência do RMSE empírico de posição em função do número de realizações $N$ do Monte Carlo ($\sigma = 5\,\text{m}$, \texttt{seed = 42}) para a previsão teórica $\mathrm{PDOP}\cdot\sigma$.}
+    \label{fig:mc_erro_n}
+    \small Fonte: elaboração própria a partir de \texttt{exp0\_montecarlo\_curva\_n.csv}.
 \end{figure}
 
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{fig2_dop_kappa_vs_geometria.pdf}
+    \caption{Comparação em escala logarítmica de $\mathrm{GDOP}$, $\mathrm{PDOP}$, $\mathrm{HDOP}$ e $\kappa_2(G)$ entre a Geometria Boa e a Geometria Ruim.}
+    \label{fig:dop_kappa}
+    \small Fonte: elaboração própria a partir de \texttt{exp0\_tabela\_validacao.csv}.
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig3_ne_vs_qr_kappa.pdf}
+    \caption{Erro relativo dos métodos de mínimos quadrados (equações normais, QR Householder e QR MGS) em função de $\kappa_2(G)$ em \texttt{float32} e \texttt{float64}.}
+    \label{fig:ne_vs_qr}
+    \small Fonte: elaboração própria a partir de \texttt{exp2\_ne\_vs\_qr.csv}.
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig4_gauss_newton_convergencia.pdf}
+    \caption{Convergência do método de Gauss--Newton (erro do estado em escala logarítmica por iteração) para partida no centro da Terra e a $10\,\text{km}$ da solução.}
+    \label{fig:gn_conv}
+    \small Fonte: elaboração própria a partir de \texttt{exp3\_convergencia\_historico.csv}.
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.78\textwidth]{exp3_bacia_espuria.png}
+    \caption{Mapa 2D da bacia de atração no caso \texttt{busca\_07} ($b_0 = 0\,\text{m}$), destacando a região de partida acima da constelação que converge à raiz espúria.}
+    \label{fig:bacia_espuria}
+    \small Fonte: elaboração própria a partir de \texttt{exp3\_bacia\_espuria.csv}.
+\end{figure}
+
+
 \section{Análise e discussão}
-Interprete os resultados. Discuta a precisão, a convergência, a estabilidade, o custo computacional e as limitações observadas, conforme o método estudado. Quando possível, compare com uma solução exata, analítica ou de referência.
+
+\subsection{Precisão e propagação geométrica de erros (Eixo~A)}
+Os resultados da Tabela~\ref{tab:resultados_mc} e da Figura~\ref{fig:mc_erro_n} confirmam empiricamente a relação demonstrada na fundamentação teórica ($\mathrm{RMS}_{\mathrm{pos}} = \mathrm{PDOP}\cdot\sigma$, $\mathrm{RMS}_{\mathrm{horiz}} = \mathrm{HDOP}\cdot\sigma$ e $\mathrm{RMS}_{4\mathrm{D}} = \mathrm{GDOP}\cdot\sigma$) \cite{strang1997,enge1994}: com $N = 10\,000$ realizações e $\sigma = 5\,\text{m}$, as discrepâncias relativas entre o RMSE empírico e a previsão linearizada mantiveram-se abaixo de $1{,}1\%$ em todas as métricas ($-0{,}29\%$ no $\mathrm{PDOP}$ da Geometria Boa e $+0{,}20\%$ na Geometria Ruim).
+
+Entretanto, o contraste entre as duas constelações evidencia que a acurácia do GPS é dominada pela geometria: sob o mesmo nível de ruído, o erro 3D salta de $9{,}8348\,\text{m}$ (Geometria Boa, $\kappa_2(G) = 3{,}8135$) para $971{,}8464\,\text{m}$ (Geometria Ruim, $\kappa_2(G) = 766{,}1674$). Além disso, na Geometria Ruim observam-se dois efeitos secundários da não linearidade: o viés médio da posição estimada sobe de $0{,}1047\,\text{m}$ para $12{,}7468\,\text{m}$, e $24$ das $10\,000$ realizações não convergiram em $50$ iterações, pois grandes deslocamentos de posição invalidam localmente a aproximação linear de primeira ordem. A discrepância $|\mathrm{GDOP} - \mathrm{GDOP}_{\mathrm{SVD}}|$ também ilustra o impacto do condicionamento, passando de $4{,}44 \times 10^{-16}$ na Geometria Boa para $5{,}50 \times 10^{-10}$ na Geometria Ruim em decorrência da inversão explícita de $G^\top G$.
+
+\subsection{Estabilidade numérica e precisão aritmética (Eixo~B)}
+Os resultados do Eixo~B (Tabela~\ref{tab:limiares_degradacao} e Figura~\ref{fig:ne_vs_qr}) demonstram na prática a consequência de $\kappa_2(G^\top G) = \kappa_2(G)^2$ \cite{burden2016}. Em \texttt{float32}, as equações normais ultrapassam $1\%$ de erro relativo já em $\kappa_2(G) = 1{,}27 \times 10^3$, atingem $100\%$ em $2{,}99 \times 10^4$ e tornam-se singulares a partir de $5{,}63 \times 10^4$; em \texttt{float64}, o mesmo mecanismo desloca esses limiares para $3{,}12 \times 10^7$ e $3{,}90 \times 10^8$.
+
+Em contraste, a fatoração QR por reflexões de Householder atua diretamente sobre $G$ sem elevar o número de condição ao quadrado, preservando a ortogonalidade $\|Q^\top Q - I_4\|_2$ próxima à precisão de máquina ($\sim 10^{-7}$ em \texttt{float32} e $\sim 10^{-15}$ em \texttt{float64}) e adiando o limiar de $1\%$ em \texttt{float32} em mais de duas ordens de grandeza ($\kappa_2(G) = 1{,}99 \times 10^5$), sem atingir $1\%$ de erro em \texttt{float64} em toda a varredura. O método QR por Gram--Schmidt modificado (MGS) ocupou posição intermediária: embora evite formar $G^\top G$, sua perda progressiva de ortogonalidade (chegando a $9{,}95 \times 10^{-1}$ em \texttt{float32}, Tabela~\ref{tab:resultados_f32}) degradou a solução muito antes de Householder ($\kappa_{\mathrm{div}} = 8{,}47 \times 10^3$ em \texttt{float32}). Em termos de custo computacional, para $n \times 4$ com $n$ pequeno ($n = 4$ a $8$), o custo adicional da fatoração QR por Householder frente às equações normais é desprezível diante do ganho substancial de confiabilidade numérica. Observou-se ainda um limite de representação em \texttt{float32}: para $\Delta\mathrm{el} \lesssim 4{,}42 \times 10^{-6}\,^\circ$, o arredondamento das entradas de $G$ impede a distinção geométrica fina observada em \texttt{float64}.
+
+\subsection{Convergência de Gauss--Newton, casos extremos e solução espúria (Eixo~C)}
+Para clareza metodológica, separam-se abaixo os fatos medidos nos experimentos, suas explicações teóricas e as conjecturas em aberto:
+
+\begin{itemize}
+    \item \textbf{Fatos observados:} em geometrias bem-postas (\texttt{boa}, \texttt{ruim}, \texttt{oito}), Gauss--Newton convergiu em $6$ iterações a partir do centro da Terra e em $3$--$4$ iterações a partir de $10\,\text{km}$ (Tabela~\ref{tab:resultados_eixo_c} e Figura~\ref{fig:gn_conv}). Após o transiente inicial ($p_2 \approx 2{,}71\text{--}2{,}85$), as ordens locais válidas situaram-se em $p_3, p_4 \approx 1{,}99\text{--}2{,}00$, mesmo em \texttt{oito\_sigma5\_centro} ($\|\mathbf{r}\| = 10{,}13\,\text{m}$). Na varredura de critério de parada, $\mathrm{tol}_{\mathrm{passo}} = 10^{-10}\,\text{m}$ causou estagnação ($50$ iterações em \texttt{oito\_sigma5}), enquanto $10^{-6}\,\text{m}$ convergiu em $6$ iterações sem perda de acurácia física. Nas geometrias degeneradas, observou-se não convergência ou divergência até matriz singular tanto no anel quase coplanar (\texttt{anel\_0.001}, \texttt{anel\_1e-06}) quanto nos satélites quase colineares (\texttt{colinear\_1}, \texttt{colinear\_0.01}, \texttt{colinear\_0.0001}) e \texttt{repetidos}. Em \texttt{busca\_07}, confirmou-se uma solução espúria exata fora da órbita ($r = 29\,217{,}14\,\text{km}$, resíduo $7{,}45 \times 10^{-9}\,\text{m}$), atingida por Gauss--Newton com $b_0 = 0$ a partir da região acima da constelação ($3$ de $17$ pontos na reta 1D, com $t \in \{0{,}9, 1{,}0, 1{,}1\}$; $19$ de $961$ pontos na grade 2D, Figura~\ref{fig:bacia_espuria}).
+    \item \textbf{Explicação teórica:} a ordem próxima de $2$ em \texttt{oito\_sigma5} ocorre porque, embora o resíduo ótimo seja não nulo, o termo desprezado no Hessiano exato ($\sum_i r_i H_i$) escala com $|r_i|/\|\mathbf{s}_i - \mathbf{x}\|_2 \sim 5 \times 10^{-7} \ll 1$, de modo que $G^\top G$ domina a curvatura acima do piso de arredondamento. A estagnação em $\mathrm{tol}_{\mathrm{passo}} = 10^{-10}\,\text{m}$ decorre de o critério ficar abaixo do ruído de arredondamento em \texttt{float64} ao subtrair distâncias de $\sim 2{,}6 \times 10^7\,\text{m}$ ($\sim 10^{-9}\,\text{m}$). Nos casos degenerados, a quase dependência linear das colunas ou linhas de $G$ faz $\sigma_4(G) \to 0$, gerando passos desproporcionais que lançam $\mathbf{x}_k$ a distâncias de $10^{17}\text{--}10^{51}\,\text{m}$, onde todos os vetores $\mathbf{s}_i - \mathbf{x}_k$ tornam-se numericamente paralelos (posto $1$). Já a solução espúria resulta da natureza quadrática em $b$ da interseção de $4$ esferas de pseudodistância quando ambas as raízes satisfazem $\rho_i - b \ge 0$ \cite{strang1997,enge1994}; como ela se posiciona refletida além da constelação, partidas próximas à superfície terrestre ou ao centro da Terra permanecem na bacia da raiz física.
+    \item \textbf{Limitações e conjecturas:} o modelo emprega constelações sintéticas em Terra esférica e ruído i.i.d. $\mathcal{N}(0, \sigma^2 I_n)$, desconsiderando efemérides reais, atrasos atmosféricos e multicaminho. Conjectura-se (sem teste neste trabalho) que métodos com amortecimento de passo (como Levenberg--Marquardt) possam conter a divergência explosiva nos regimes moderadamente mal condicionados do Eixo~C.4, que inicializar $b_0$ próximo de $b^{(1)}$ amplie a bacia de atração da raiz espúria e que a adição de um quinto satélite ($n \ge 5$) elimine a segunda interseção exata no caso sem ruído.
+\end{itemize}
 
 \section{Conclusões}
-Retome os objetivos e sintetize os principais resultados. Indique o que foi aprendido, as limitações do estudo e possíveis melhorias.
+Este trabalho investigou o problema de trilateração por pseudodistâncias do GPS sob a perspectiva do Cálculo Numérico, retomando os três objetivos específicos definidos para os Eixos~A, B e C \cite{strang1997,enge1994,burden2016}. Os experimentos computacionais reproduzíveis permitiram sintetizar quatro conclusões principais:
 
-\section{Referências}
-Liste todas as fontes citadas no texto. Cadastre as referências no arquivo \texttt{referencias.bib} e utilize comandos como \texttt{\textbackslash cite\{chave\}}.
+\begin{enumerate}
+    \item \textbf{Domínio da geometria na propagação de erros (Eixo~A):} as simulações de Monte Carlo com $N = 10\,000$ realizações e $\sigma = 5\,\text{m}$ validaram a previsão linearizada $\mathrm{RMS}_{\mathrm{pos}} = \mathrm{PDOP}\cdot\sigma$ com erro relativo inferior a $0{,}3\%$ tanto na Geometria Boa ($9{,}8348\,\text{m}$ contra $9{,}8632\,\text{m}$) quanto na Geometria Ruim ($971{,}8464\,\text{m}$ contra $969{,}9441\,\text{m}$). Mesmo com ruído idêntico, o aumento de $\kappa_2(G)$ de $3{,}8135$ para $766{,}1674$ amplificou o erro de posição em quase duas ordens de grandeza e induziu $24$ falhas de convergência.
+    \item \textbf{Superioridade numérica da fatoração QR por Householder (Eixo~B):} a verificação de $\kappa_2(G^\top G) = \kappa_2(G)^2$ explicou a degradação precoce das equações normais ($\kappa_{\mathrm{div}} = 1{,}27 \times 10^3$ em \texttt{float32} e $3{,}12 \times 10^7$ em \texttt{float64}). A fatoração QR por Householder preservou a ortogonalidade próxima à precisão de máquina e não atingiu $1\%$ de erro relativo em \texttt{float64} em toda a faixa testada, superando também o Gram--Schmidt modificado ($\kappa_{\mathrm{div}} = 8{,}47 \times 10^3$ em \texttt{float32}).
+    \item \textbf{Eficiência e limites do método de Gauss--Newton (Eixo~C):} em geometrias bem-postas, o método convergiu em $3$--$4$ iterações a partir de $10\,\text{km}$ e em $6$ iterações a partir do centro da Terra, com ordens locais válidas próximas de $2$ acima do piso de arredondamento. A tolerância $\mathrm{tol}_{\mathrm{passo}} = 10^{-6}\,\text{m}$ mostrou-se o melhor compromisso, evitando a estagnação observada em $10^{-10}\,\text{m}$. Em contrapartida, geometrias quase coplanares, quase colineares com o receptor ou repetidas levaram à não convergência ou à divergência até matriz singular.
+    \item \textbf{Existência e filtragem da solução espúria (Eixo~C):} a natureza quadrática em $b$ do sistema para $n = 4$ produziu uma segunda raiz exata no caso \texttt{busca\_07} ($r = 29\,217{,}14\,\text{km}$, fora da órbita). O mapeamento da bacia de atração com $b_0 = 0$ mostrou que a convergência para essa raiz restringe-se a partidas acima da constelação orbital ($19$ de $961$ pontos na grade 2D), reforçando que a inicialização próxima à Terra e a checagem de plausibilidade de altitude são indispensáveis.
+\end{enumerate}
+
+Como principais limitações do estudo, destacam-se o uso de constelações sintéticas em um modelo terrestre esférico (sem efemérides reais) e a hipótese de ruído gaussiano independente e identicamente distribuído, desconsiderando erros atmosféricos, atrasos ionosféricos e multicaminho. Como melhorias futuras, sugerem-se a incorporação de amortecimento de passo (como Levenberg--Marquardt) para estabilizar geometrias mal condicionadas, a extensão do estudo de bacias espúrias para $n \ge 5$ e $b_0 \neq 0$, e a validação do algoritmo com observações reais de receptores GNSS.
+
+\subsection*{Declaração de uso de inteligência artificial}
+Ferramentas de inteligência artificial generativa foram utilizadas como apoio na estruturação e revisão do código Python, na geração dos scripts de visualização em \texttt{Matplotlib} e na revisão textual e formatação em \LaTeX{} deste relatório. Todos os resultados numéricos apresentados foram produzidos exclusivamente pela execução do código-fonte do projeto e verificados pelos autores contra os arquivos CSV, logs de execução, testes unitários e referências bibliográficas citadas, assumindo a equipe integral responsabilidade pelo conteúdo científico e técnico do trabalho.
+
 \bibliography{referencias}
 
 \appendix
 \section{Código-fonte e instruções de execução}
 \label{sec:codigo}
-Inclua instruções para executar os programas. Para códigos extensos, prefira disponibilizar o material em um repositório e indicar o link abaixo.
+Todo o código-fonte, os testes unitários e a documentação complementar do projeto estão versionados publicamente no repositório abaixo:
 
-\noindent\textbf{Repositório:} \url{https://github.com/organizacao/repositorio}
+\noindent\textbf{Repositório:} \url{https://github.com/gbeloso/gps-dop-solver}
+
+Para reproduzir integralmente os experimentos, as figuras e os testes a partir da raiz do repositório em ambiente Python~3:
+
+\begin{lstlisting}[language=bash,caption={Comandos para preparo do ambiente, execução dos experimentos e testes.}]
+python -m venv .venv
+# Windows (PowerShell): .\.venv\Scripts\Activate.ps1
+# Linux / macOS:        source .venv/bin/activate
+python -m pip install -r requirements.txt
+
+python -m src.experiments_A
+python -m src.experiments_B
+python -m src.experiments_C
+python -m src.plot_figures
+python -m unittest discover -s tests -v
+\end{lstlisting}
+
+As saídas tabulares são gravadas em \texttt{results/csv/}, os logs de execução (com versões de Python/NumPy e parâmetros) em \texttt{results/logs/} e as figuras (PDF vetorial e PNG) em \texttt{figs/}.
 
 \section{Dados e problemas de teste}
-Documente os arquivos de entrada, conjuntos de dados, exemplos, valores iniciais e parâmetros usados nos experimentos. Explique como reproduzir cada teste.
+Todos os dados de teste são gerados de forma determinística e reproduzível no SI (metros e graus), utilizando posições \textbf{sintéticas} de satélites obtidas a partir de pares $(\text{azimute}, \text{elevação})$ projetados na esfera orbital de raio $R_{\text{órbita}} = 26\,560\,000\,\text{m}$ (sem efemérides reais). O estado verdadeiro padrão do receptor é $\mathbf{x}_{\mathrm{real}} = (0,\; 0,\; 6\,371\,000)^\top\,\text{m}$ (Polo Norte) e $b_{\mathrm{real}} = 3\,000\,\text{m}$.
+
+\begin{itemize}
+    \item \textbf{Constelações oficiais (Eixos~A e C):} Geometria Boa com pares $(0^\circ, 85^\circ)$, $(0^\circ, 15^\circ)$, $(120^\circ, 15^\circ)$, $(240^\circ, 15^\circ)$; Geometria Ruim com pares $(10^\circ, 70^\circ)$, $(25^\circ, 75^\circ)$, $(40^\circ, 72^\circ)$, $(55^\circ, 68^\circ)$; constelação sobredeterminada \texttt{oito} ($n = 8$) com elevações entre $15^\circ$ e $80^\circ$ distribuídas em azimute.
+    \item \textbf{Parâmetros de Monte Carlo (Eixo~A):} $N = 10\,000$ realizações, $\sigma = 5\,\text{m}$, \texttt{seed = 42}, chute inicial $\mathbf{x}^{(0)} = (0, 0, 0)^\top\,\text{m}$, $b^{(0)} = 0\,\text{m}$, solver \texttt{qr\_hh} em \texttt{float64}, $\mathrm{tol}_{\mathrm{passo}} = 10^{-6}\,\text{m}$, $k_{\max} = 50$. Arquivos: \texttt{exp0\_tabela\_validacao.csv}, \texttt{exp0\_montecarlo\_resumo.csv}, \texttt{exp0\_montecarlo\_curva\_n.csv} e \texttt{exp0\_montecarlo.log}.
+    \item \textbf{Família de condicionamento crescente (Eixo~B):} $n = 6$ satélites (cinco em elevação $30^\circ$ igualmente espaçados em azimute e um em $30^\circ + \Delta\mathrm{el}$), com $33$ valores logarítmicos de $\Delta\mathrm{el} \in [10^{-7},\; 60]^\circ$, $\Delta_{\mathrm{true}} = [100, -50, 200, 30]^\top\,\text{m}$, $\sigma = 5\,\text{m}$ e \texttt{seed = 202}. Arquivos: \texttt{exp2\_ne\_vs\_qr.csv}, \texttt{exp2\_ne\_vs\_qr\_limiares.csv} e \texttt{experiments\_B.log}.
+    \item \textbf{Cenários de convergência, degenerescência e solução espúria (Eixo~C):} \texttt{seed = 303}, $\sigma \in \{0,\; 5\}\,\text{m}$, chutes \texttt{centro} ($(0, 0, 0, 0)\,\text{m}$) e \texttt{10km} ($(10\,000, 0, 6\,371\,000, 0)\,\text{m}$), varredura de tolerâncias em $\{10^{-2}, \dots, 10^{-10}\}\,\text{m}$ e $k_{\max} \in \{5, 10, 25, 50\}$, geometrias degeneradas (\texttt{anel\_delta}, \texttt{colinear\_delta}, \texttt{repetidos}) e busca de raízes espúrias em $2$ oficiais + $64$ constelações sintéticas (caso selecionado \texttt{busca\_07}, com grade 2D $31 \times 31$ em $b_0 = 0$). Arquivos: \texttt{exp3\_convergencia\_resumo.csv}, \texttt{exp3\_convergencia\_historico.csv}, \texttt{exp3\_criterio\_parada.csv}, \texttt{exp3\_solucoes\_espurias.csv}, \texttt{exp3\_bacia\_espuria.csv}, \texttt{exp3\_observacoes.csv} e \texttt{experiments\_C.log}.
+\end{itemize}
 
 \section{Material complementar}
-Inclua demonstrações, cálculos auxiliares, tabelas adicionais ou outras informações necessárias à compreensão do trabalho.
+
+\subsection*{Demonstração detalhada da escala do erro de posição (Eixo~A)}
+Partindo do modelo linearizado $\mathbf{r}(\hat{\boldsymbol{\theta}}) \approx \boldsymbol{\varepsilon} - G\mathbf{e}$ obtido na Seção~3, a solução de mínimos quadrados para posto completo de coluna ($\operatorname{posto}(G) = 4$) satisfaz $G^\top G\,\mathbf{e} = G^\top \boldsymbol{\varepsilon}$, donde $\mathbf{e} = A\boldsymbol{\varepsilon}$ com $A = (G^\top G)^{-1} G^\top \in \mathbb{R}^{4 \times n}$ determinística \cite{strang1997,burden2016}. Sob as hipóteses $\mathbb{E}[\boldsymbol{\varepsilon}] = \mathbf{0}$ e $\operatorname{Cov}(\boldsymbol{\varepsilon}) = \mathbb{E}[\boldsymbol{\varepsilon}\boldsymbol{\varepsilon}^\top] = \sigma^2 I_n$:
+\begin{align*}
+\mathbb{E}[\mathbf{e}] &= A\,\mathbb{E}[\boldsymbol{\varepsilon}] = \mathbf{0}, \\
+A^\top &= \left((G^\top G)^{-1} G^\top\right)^\top = G \left((G^\top G)^\top\right)^{-1} = G(G^\top G)^{-1}, \\
+\operatorname{Cov}(\mathbf{e}) &= \mathbb{E}[\mathbf{e}\mathbf{e}^\top] = A\,\mathbb{E}[\boldsymbol{\varepsilon}\boldsymbol{\varepsilon}^\top] A^\top = \sigma^2 (G^\top G)^{-1} G^\top G (G^\top G)^{-1} = \sigma^2 (G^\top G)^{-1} = \sigma^2 Q.
+\end{align*}
+Como $\mathbb{E}[e_j] = 0$, tem-se $\mathbb{E}[e_j^2] = \operatorname{Var}(e_j) = \sigma^2 Q_{jj}$ para $j \in \{1, 2, 3, 4\}$. Restringindo-se às três componentes espaciais $\mathbf{e}_{\mathrm{pos}} = [e_x, e_y, e_z]^\top$:
+\[
+\mathrm{RMS}_{\mathrm{pos}} = \sqrt{\mathbb{E}\!\left[\|\mathbf{e}_{\mathrm{pos}}\|_2^2\right]} = \sqrt{\mathbb{E}[e_x^2] + \mathbb{E}[e_y^2] + \mathbb{E}[e_z^2]} = \sqrt{\sigma^2 (Q_{11} + Q_{22} + Q_{33})} = \mathrm{PDOP} \cdot \sigma.
+\]
+
+\subsection*{Tabelas completas do Eixo~B em precisão simples e dupla}
+As Tabelas~\ref{tab:resultados_f32} e \ref{tab:resultados_f64} apresentam os resultados completos da varredura de $33$ geometrias (\texttt{exp2\_ne\_vs\_qr.csv}) em \texttt{float32} e \texttt{float64}, incluindo erros relativos, erros de posição em metros e perda de ortogonalidade $\|Q^\top Q - I_4\|_2$.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Erros relativos, erros de posição (m) e ortogonalidade em precisão simples (\texttt{float32})}
+    \label{tab:resultados_f32}
+    \scriptsize
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{rrrrrrrrr}
+        \toprule
+        $\Delta\text{el}$ ($^\circ$) & $e_{\text{rel}}$ (NE) & $e_{\text{rel}}$ (HH) & $e_{\text{rel}}$ (MGS) & $e_{\text{pos}}$ (NE) & $e_{\text{pos}}$ (HH) & $e_{\text{pos}}$ (MGS) & Ortog. HH & Ortog. MGS \\
+        \midrule
+        $60{,}00$ & $4{,}12 \times 10^{-7}$ & $2{,}66 \times 10^{-7}$ & $8{,}29 \times 10^{-7}$ & $7{,}69 \times 10^{-5}$ & $4{,}63 \times 10^{-5}$ & $1{,}53 \times 10^{-4}$ & $4{,}47 \times 10^{-7}$ & $3{,}28 \times 10^{-7}$ \\
+        $31{,}90$ & $5{,}24 \times 10^{-7}$ & $5{,}60 \times 10^{-7}$ & $2{,}18 \times 10^{-6}$ & $9{,}72 \times 10^{-5}$ & $1{,}04 \times 10^{-4}$ & $4{,}07 \times 10^{-4}$ & $4{,}87 \times 10^{-7}$ & $8{,}03 \times 10^{-7}$ \\
+        $16{,}96$ & $2{,}73 \times 10^{-6}$ & $4{,}55 \times 10^{-7}$ & $9{,}65 \times 10^{-7}$ & $4{,}99 \times 10^{-4}$ & $8{,}74 \times 10^{-5}$ & $1{,}78 \times 10^{-4}$ & $8{,}56 \times 10^{-7}$ & $3{,}05 \times 10^{-7}$ \\
+        $9{,}02$ & $5{,}36 \times 10^{-6}$ & $8{,}14 \times 10^{-7}$ & $4{,}73 \times 10^{-6}$ & $9{,}28 \times 10^{-4}$ & $1{,}42 \times 10^{-4}$ & $8{,}21 \times 10^{-4}$ & $5{,}27 \times 10^{-7}$ & $5{,}95 \times 10^{-7}$ \\
+        $4{,}80$ & $1{,}67 \times 10^{-5}$ & $4{,}77 \times 10^{-7}$ & $7{,}64 \times 10^{-5}$ & $2{,}52 \times 10^{-3}$ & $7{,}21 \times 10^{-5}$ & $1{,}15 \times 10^{-2}$ & $2{,}38 \times 10^{-7}$ & $3{,}67 \times 10^{-6}$ \\
+        $2{,}55$ & $7{,}61 \times 10^{-5}$ & $2{,}37 \times 10^{-6}$ & $1{,}50 \times 10^{-4}$ & $9{,}25 \times 10^{-3}$ & $2{,}81 \times 10^{-4}$ & $1{,}82 \times 10^{-2}$ & $8{,}08 \times 10^{-7}$ & $4{,}34 \times 10^{-6}$ \\
+        $1{,}36$ & $2{,}15 \times 10^{-5}$ & $5{,}04 \times 10^{-6}$ & $4{,}98 \times 10^{-4}$ & $3{,}10 \times 10^{-3}$ & $7{,}30 \times 10^{-4}$ & $7{,}20 \times 10^{-2}$ & $4{,}27 \times 10^{-7}$ & $8{,}06 \times 10^{-6}$ \\
+        $0{,}72$ & $5{,}19 \times 10^{-4}$ & $9{,}44 \times 10^{-6}$ & $2{,}88 \times 10^{-4}$ & $1{,}70 \times 10^{-1}$ & $3{,}09 \times 10^{-3}$ & $9{,}44 \times 10^{-2}$ & $3{,}55 \times 10^{-7}$ & $7{,}45 \times 10^{-6}$ \\
+        $0{,}38$ & $3{,}12 \times 10^{-3}$ & $5{,}88 \times 10^{-7}$ & $4{,}06 \times 10^{-4}$ & $2{,}29 \times 10^{0}$ & $3{,}72 \times 10^{-4}$ & $2{,}97 \times 10^{-1}$ & $3{,}50 \times 10^{-7}$ & $1{,}18 \times 10^{-5}$ \\
+        $0{,}20$ & $1{,}22 \times 10^{-2}$ & $9{,}13 \times 10^{-6}$ & $8{,}52 \times 10^{-4}$ & $1{,}84 \times 10^{1}$ & $1{,}38 \times 10^{-2}$ & $1{,}29 \times 10^{0}$ & $4{,}00 \times 10^{-7}$ & $3{,}46 \times 10^{-5}$ \\
+        $0{,}11$ & $8{,}49 \times 10^{-4}$ & $6{,}87 \times 10^{-5}$ & $2{,}98 \times 10^{-3}$ & $2{,}53 \times 10^{0}$ & $2{,}05 \times 10^{-1}$ & $8{,}89 \times 10^{0}$ & $4{,}50 \times 10^{-7}$ & $9{,}33 \times 10^{-5}$ \\
+        $5{,}76 \times 10^{-2}$ & $1{,}37 \times 10^{-2}$ & $1{,}59 \times 10^{-5}$ & $7{,}96 \times 10^{-3}$ & $7{,}88 \times 10^{1}$ & $9{,}15 \times 10^{-2}$ & $4{,}58 \times 10^{1}$ & $3{,}89 \times 10^{-7}$ & $2{,}03 \times 10^{-4}$ \\
+        $3{,}06 \times 10^{-2}$ & $6{,}33 \times 10^{-1}$ & $3{,}18 \times 10^{-4}$ & $1{,}67 \times 10^{-2}$ & $6{,}95 \times 10^{3}$ & $3{,}49 \times 10^{0}$ & $1{,}83 \times 10^{2}$ & $6{,}59 \times 10^{-7}$ & $3{,}60 \times 10^{-4}$ \\
+        $1{,}63 \times 10^{-2}$ & $6{,}85 \times 10^{-1}$ & $4{,}14 \times 10^{-6}$ & $5{,}07 \times 10^{-2}$ & $1{,}42 \times 10^{4}$ & $8{,}55 \times 10^{-2}$ & $1{,}05 \times 10^{3}$ & $3{,}52 \times 10^{-7}$ & $9{,}22 \times 10^{-4}$ \\
+        $8{,}66 \times 10^{-3}$ & $1{,}09 \times 10^{0}$ & $2{,}96 \times 10^{-4}$ & $8{,}05 \times 10^{-4}$ & $4{,}28 \times 10^{4}$ & $1{,}16 \times 10^{1}$ & $3{,}16 \times 10^{1}$ & $7{,}33 \times 10^{-7}$ & $2{,}36 \times 10^{-4}$ \\
+        $4{,}61 \times 10^{-3}$ & \text{sing.} & $5{,}41 \times 10^{-4}$ & $4{,}55 \times 10^{-2}$ & \text{sing.} & $4{,}00 \times 10^{1}$ & $3{,}36 \times 10^{3}$ & $7{,}08 \times 10^{-7}$ & $8{,}14 \times 10^{-4}$ \\
+        $2{,}45 \times 10^{-3}$ & \text{sing.} & $1{,}65 \times 10^{-3}$ & $2{,}96 \times 10^{-2}$ & \text{sing.} & $2{,}30 \times 10^{2}$ & $4{,}12 \times 10^{3}$ & $2{,}59 \times 10^{-7}$ & $1{,}60 \times 10^{-3}$ \\
+        $1{,}30 \times 10^{-3}$ & \text{sing.} & $1{,}43 \times 10^{-2}$ & $2{,}32 \times 10^{-1}$ & \text{sing.} & $3{,}75 \times 10^{3}$ & $6{,}09 \times 10^{4}$ & $3{,}42 \times 10^{-7}$ & $5{,}72 \times 10^{-3}$ \\
+        $6{,}93 \times 10^{-4}$ & $1{,}00 \times 10^{0}$ & $1{,}36 \times 10^{-2}$ & $1{,}02 \times 10^{-1}$ & $4{,}92 \times 10^{5}$ & $6{,}69 \times 10^{3}$ & $5{,}01 \times 10^{4}$ & $7{,}08 \times 10^{-7}$ & $8{,}78 \times 10^{-3}$ \\
+        $3{,}68 \times 10^{-4}$ & \text{sing.} & $4{,}61 \times 10^{-3}$ & $2{,}24 \times 10^{0}$ & \text{sing.} & $4{,}29 \times 10^{3}$ & $2{,}09 \times 10^{6}$ & $4{,}11 \times 10^{-7}$ & $5{,}33 \times 10^{-2}$ \\
+        $1{,}96 \times 10^{-4}$ & $1{,}00 \times 10^{0}$ & $6{,}30 \times 10^{-2}$ & $3{,}43 \times 10^{-1}$ & $1{,}73 \times 10^{6}$ & $1{,}09 \times 10^{5}$ & $5{,}94 \times 10^{5}$ & $3{,}66 \times 10^{-7}$ & $2{,}48 \times 10^{-2}$ \\
+        $1{,}04 \times 10^{-4}$ & $1{,}00 \times 10^{0}$ & $5{,}04 \times 10^{-2}$ & $4{,}91 \times 10^{0}$ & $3{,}33 \times 10^{6}$ & $1{,}68 \times 10^{5}$ & $1{,}64 \times 10^{7}$ & $4{,}22 \times 10^{-7}$ & $1{,}07 \times 10^{-1}$ \\
+        $5{,}54 \times 10^{-5}$ & $1{,}00 \times 10^{0}$ & $1{,}97 \times 10^{-1}$ & $3{,}88 \times 10^{0}$ & $6{,}18 \times 10^{6}$ & $1{,}22 \times 10^{6}$ & $2{,}40 \times 10^{7}$ & $4{,}36 \times 10^{-7}$ & $9{,}23 \times 10^{-2}$ \\
+        $2{,}94 \times 10^{-5}$ & $1{,}00 \times 10^{0}$ & $3{,}85 \times 10^{-1}$ & $1{,}21 \times 10^{1}$ & $1{,}24 \times 10^{7}$ & $4{,}76 \times 10^{6}$ & $1{,}50 \times 10^{8}$ & $5{,}32 \times 10^{-7}$ & $2{,}95 \times 10^{-1}$ \\
+        $1{,}57 \times 10^{-5}$ & \text{sing.} & $1{,}68 \times 10^{0}$ & $9{,}41 \times 10^{0}$ & \text{sing.} & $3{,}63 \times 10^{7}$ & $2{,}04 \times 10^{8}$ & $4{,}32 \times 10^{-7}$ & $3{,}44 \times 10^{-1}$ \\
+        $8{,}32 \times 10^{-6}$ & $1{,}00 \times 10^{0}$ & $1{,}01 \times 10^{0}$ & $6{,}00 \times 10^{0}$ & $4{,}33 \times 10^{7}$ & $4{,}39 \times 10^{7}$ & $2{,}60 \times 10^{8}$ & $7{,}53 \times 10^{-7}$ & $2{,}07 \times 10^{-1}$ \\
+        $4{,}42 \times 10^{-6}$ & $1{,}00 \times 10^{0}$ & $1{,}01 \times 10^{0}$ & $7{,}50 \times 10^{0}$ & $8{,}66 \times 10^{7}$ & $8{,}72 \times 10^{7}$ & $6{,}49 \times 10^{8}$ & $8{,}15 \times 10^{-7}$ & $7{,}68 \times 10^{-1}$ \\
+        $2{,}35 \times 10^{-6}$ & $1{,}00 \times 10^{0}$ & $1{,}01 \times 10^{0}$ & $7{,}50 \times 10^{0}$ & $8{,}66 \times 10^{7}$ & $8{,}72 \times 10^{7}$ & $6{,}49 \times 10^{8}$ & $8{,}15 \times 10^{-7}$ & $7{,}68 \times 10^{-1}$ \\
+        $1{,}25 \times 10^{-6}$ & \text{sing.} & $7{,}54 \times 10^{3}$ & $1{,}21 \times 10^{7}$ & \text{sing.} & $8{,}81 \times 10^{5}$ & $1{,}42 \times 10^{9}$ & $7{,}03 \times 10^{-7}$ & $9{,}95 \times 10^{-1}$ \\
+        $6{,}65 \times 10^{-7}$ & \text{sing.} & $7{,}54 \times 10^{3}$ & --- & \text{sing.} & $8{,}81 \times 10^{5}$ & --- & $4{,}30 \times 10^{-7}$ & --- \\
+        $3{,}54 \times 10^{-7}$ & \text{sing.} & $7{,}54 \times 10^{3}$ & --- & \text{sing.} & $8{,}81 \times 10^{5}$ & --- & $4{,}30 \times 10^{-7}$ & --- \\
+        $1{,}88 \times 10^{-7}$ & \text{sing.} & $7{,}54 \times 10^{3}$ & --- & \text{sing.} & $8{,}81 \times 10^{5}$ & --- & $4{,}30 \times 10^{-7}$ & --- \\
+        $1{,}00 \times 10^{-7}$ & \text{sing.} & $7{,}54 \times 10^{3}$ & --- & \text{sing.} & $8{,}81 \times 10^{5}$ & --- & $4{,}30 \times 10^{-7}$ & --- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% Tabela 3: Resultados em Precisão Dupla (float64)
+\begin{table}[htbp]
+    \centering
+    \caption{Erros relativos, erros de posição (m) e ortogonalidade em precisão dupla (\texttt{float64})}
+    \label{tab:resultados_f64}
+    \scriptsize
+    \setlength{\tabcolsep}{3.5pt}
+    \begin{tabular}{rrrrrrrrr}
+        \toprule
+        $\Delta\text{el}$ ($^\circ$) & $e_{\text{rel}}$ (NE) & $e_{\text{rel}}$ (HH) & $e_{\text{rel}}$ (MGS) & $e_{\text{pos}}$ (NE) & $e_{\text{pos}}$ (HH) & $e_{\text{pos}}$ (MGS) & Ortog. HH & Ortog. MGS \\
+        \midrule
+        $60{,}00$ & $9{,}32 \times 10^{-17}$ & $4{,}02 \times 10^{-16}$ & $1{,}23 \times 10^{-15}$ & $2{,}01 \times 10^{-14}$ & $6{,}23 \times 10^{-14}$ & $2{,}29 \times 10^{-13}$ & $5{,}88 \times 10^{-16}$ & $6{,}30 \times 10^{-16}$ \\
+        $31{,}90$ & $6{,}55 \times 10^{-16}$ & $9{,}34 \times 10^{-16}$ & $2{,}08 \times 10^{-15}$ & $1{,}40 \times 10^{-13}$ & $1{,}96 \times 10^{-13}$ & $4{,}03 \times 10^{-13}$ & $9{,}94 \times 10^{-16}$ & $3{,}77 \times 10^{-16}$ \\
+        $16{,}96$ & $7{,}39 \times 10^{-15}$ & $7{,}02 \times 10^{-16}$ & $4{,}29 \times 10^{-15}$ & $1{,}39 \times 10^{-12}$ & $4{,}77 \times 10^{-14}$ & $8{,}24 \times 10^{-13}$ & $1{,}25 \times 10^{-15}$ & $1{,}05 \times 10^{-15}$ \\
+        $9{,}02$ & $4{,}16 \times 10^{-14}$ & $2{,}70 \times 10^{-15}$ & $1{,}95 \times 10^{-15}$ & $7{,}17 \times 10^{-12}$ & $4{,}84 \times 10^{-13}$ & $3{,}14 \times 10^{-13}$ & $6{,}12 \times 10^{-16}$ & $1{,}34 \times 10^{-15}$ \\
+        $4{,}80$ & $1{,}00 \times 10^{-13}$ & $1{,}84 \times 10^{-15}$ & $1{,}38 \times 10^{-14}$ & $1{,}51 \times 10^{-11}$ & $2{,}76 \times 10^{-13}$ & $2{,}09 \times 10^{-12}$ & $1{,}04 \times 10^{-15}$ & $3{,}11 \times 10^{-15}$ \\
+        $2{,}55$ & $3{,}34 \times 10^{-13}$ & $2{,}11 \times 10^{-14}$ & $4{,}66 \times 10^{-13}$ & $4{,}06 \times 10^{-11}$ & $2{,}54 \times 10^{-12}$ & $5{,}67 \times 10^{-11}$ & $2{,}79 \times 10^{-16}$ & $8{,}24 \times 10^{-15}$ \\
+        $1{,}36$ & $9{,}21 \times 10^{-14}$ & $6{,}54 \times 10^{-16}$ & $1{,}57 \times 10^{-12}$ & $1{,}33 \times 10^{-11}$ & $8{,}93 \times 10^{-14}$ & $2{,}27 \times 10^{-10}$ & $9{,}97 \times 10^{-16}$ & $2{,}17 \times 10^{-14}$ \\
+        $0{,}72$ & $8{,}73 \times 10^{-12}$ & $1{,}35 \times 10^{-13}$ & $7{,}92 \times 10^{-14}$ & $2{,}86 \times 10^{-9}$ & $4{,}42 \times 10^{-11}$ & $2{,}60 \times 10^{-11}$ & $7{,}08 \times 10^{-16}$ & $2{,}12 \times 10^{-14}$ \\
+        $0{,}38$ & $1{,}61 \times 10^{-11}$ & $1{,}45 \times 10^{-13}$ & $2{,}29 \times 10^{-12}$ & $1{,}18 \times 10^{-8}$ & $1{,}06 \times 10^{-10}$ & $1{,}67 \times 10^{-9}$ & $6{,}65 \times 10^{-16}$ & $3{,}26 \times 10^{-14}$ \\
+        $0{,}20$ & $8{,}45 \times 10^{-11}$ & $2{,}90 \times 10^{-14}$ & $5{,}92 \times 10^{-12}$ & $1{,}28 \times 10^{-7}$ & $4{,}39 \times 10^{-11}$ & $8{,}95 \times 10^{-9}$ & $1{,}20 \times 10^{-15}$ & $1{,}41 \times 10^{-13}$ \\
+        $0{,}11$ & $9{,}93 \times 10^{-11}$ & $2{,}30 \times 10^{-13}$ & $2{,}67 \times 10^{-13}$ & $2{,}96 \times 10^{-7}$ & $6{,}86 \times 10^{-10}$ & $7{,}97 \times 10^{-10}$ & $4{,}37 \times 10^{-16}$ & $5{,}60 \times 10^{-14}$ \\
+        $5{,}76 \times 10^{-2}$ & $1{,}04 \times 10^{-10}$ & $1{,}17 \times 10^{-13}$ & $1{,}52 \times 10^{-11}$ & $5{,}98 \times 10^{-7}$ & $6{,}71 \times 10^{-10}$ & $8{,}74 \times 10^{-8}$ & $7{,}70 \times 10^{-16}$ & $3{,}23 \times 10^{-13}$ \\
+        $3{,}06 \times 10^{-2}$ & $1{,}75 \times 10^{-9}$ & $8{,}59 \times 10^{-13}$ & $1{,}12 \times 10^{-11}$ & $1{,}92 \times 10^{-5}$ & $9{,}43 \times 10^{-9}$ & $1{,}22 \times 10^{-7}$ & $1{,}10 \times 10^{-15}$ & $3{,}49 \times 10^{-13}$ \\
+        $1{,}63 \times 10^{-2}$ & $3{,}91 \times 10^{-9}$ & $3{,}83 \times 10^{-12}$ & $1{,}56 \times 10^{-11}$ & $8{,}12 \times 10^{-5}$ & $7{,}95 \times 10^{-8}$ & $3{,}24 \times 10^{-7}$ & $9{,}93 \times 10^{-16}$ & $4{,}53 \times 10^{-13}$ \\
+        $8{,}66 \times 10^{-3}$ & $7{,}99 \times 10^{-9}$ & $1{,}94 \times 10^{-12}$ & $1{,}40 \times 10^{-10}$ & $3{,}13 \times 10^{-4}$ & $7{,}62 \times 10^{-8}$ & $5{,}49 \times 10^{-6}$ & $1{,}13 \times 10^{-15}$ & $2{,}93 \times 10^{-12}$ \\
+        $4{,}61 \times 10^{-3}$ & $8{,}24 \times 10^{-8}$ & $1{,}08 \times 10^{-11}$ & $2{,}12 \times 10^{-11}$ & $6{,}09 \times 10^{-3}$ & $7{,}98 \times 10^{-7}$ & $1{,}57 \times 10^{-6}$ & $9{,}36 \times 10^{-16}$ & $1{,}34 \times 10^{-12}$ \\
+        $2{,}45 \times 10^{-3}$ & $3{,}06 \times 10^{-7}$ & $5{,}37 \times 10^{-12}$ & $7{,}18 \times 10^{-11}$ & $4{,}25 \times 10^{-2}$ & $7{,}48 \times 10^{-7}$ & $9{,}99 \times 10^{-6}$ & $7{,}30 \times 10^{-16}$ & $5{,}12 \times 10^{-12}$ \\
+        $1{,}30 \times 10^{-3}$ & $1{,}43 \times 10^{-6}$ & $3{,}07 \times 10^{-12}$ & $5{,}68 \times 10^{-10}$ & $3{,}74 \times 10^{-1}$ & $8{,}04 \times 10^{-7}$ & $1{,}49 \times 10^{-4}$ & $3{,}29 \times 10^{-16}$ & $1{,}42 \times 10^{-11}$ \\
+        $6{,}93 \times 10^{-4}$ & $6{,}51 \times 10^{-6}$ & $9{,}20 \times 10^{-12}$ & $7{,}48 \times 10^{-10}$ & $3{,}21 \times 10^{0}$ & $4{,}54 \times 10^{-6}$ & $3{,}69 \times 10^{-4}$ & $1{,}01 \times 10^{-15}$ & $1{,}98 \times 10^{-11}$ \\
+        $3{,}68 \times 10^{-4}$ & $4{,}42 \times 10^{-5}$ & $7{,}36 \times 10^{-11}$ & $4{,}11 \times 10^{-9}$ & $4{,}10 \times 10^{1}$ & $6{,}82 \times 10^{-5}$ & $3{,}81 \times 10^{-3}$ & $3{,}27 \times 10^{-16}$ & $9{,}62 \times 10^{-11}$ \\
+        $1{,}96 \times 10^{-4}$ & $3{,}76 \times 10^{-5}$ & $1{,}95 \times 10^{-10}$ & $4{,}13 \times 10^{-10}$ & $6{,}55 \times 10^{1}$ & $3{,}39 \times 10^{-4}$ & $7{,}21 \times 10^{-4}$ & $6{,}58 \times 10^{-16}$ & $6{,}90 \times 10^{-11}$ \\
+        $1{,}04 \times 10^{-4}$ & $4{,}27 \times 10^{-4}$ & $1{,}33 \times 10^{-10}$ & $3{,}30 \times 10^{-9}$ & $1{,}40 \times 10^{3}$ & $4{,}37 \times 10^{-4}$ & $1{,}08 \times 10^{-2}$ & $1{,}25 \times 10^{-15}$ & $7{,}67 \times 10^{-11}$ \\
+        $5{,}54 \times 10^{-5}$ & $3{,}08 \times 10^{-4}$ & $5{,}05 \times 10^{-11}$ & $7{,}06 \times 10^{-9}$ & $1{,}90 \times 10^{3}$ & $3{,}11 \times 10^{-4}$ & $4{,}35 \times 10^{-2}$ & $1{,}01 \times 10^{-15}$ & $1{,}66 \times 10^{-10}$ \\
+        $2{,}94 \times 10^{-5}$ & $3{,}32 \times 10^{-3}$ & $4{,}07 \times 10^{-10}$ & $3{,}38 \times 10^{-8}$ & $3{,}86 \times 10^{4}$ & $4{,}72 \times 10^{-3}$ & $3{,}92 \times 10^{-1}$ & $6{,}52 \times 10^{-16}$ & $1{,}05 \times 10^{-9}$ \\
+        $1{,}57 \times 10^{-5}$ & $9{,}32 \times 10^{-3}$ & $1{,}91 \times 10^{-9}$ & $2{,}84 \times 10^{-8}$ & $2{,}03 \times 10^{5}$ & $4{,}16 \times 10^{-2}$ & $6{,}19 \times 10^{-1}$ & $1{,}23 \times 10^{-15}$ & $1{,}34 \times 10^{-9}$ \\
+        $8{,}32 \times 10^{-6}$ & $1{,}21 \times 10^{-2}$ & $3{,}05 \times 10^{-9}$ & $1{,}14 \times 10^{-7}$ & $4{,}98 \times 10^{5}$ & $1{,}25 \times 10^{-1}$ & $4{,}67 \times 10^{0}$ & $3{,}89 \times 10^{-16}$ & $3{,}17 \times 10^{-9}$ \\
+        $4{,}42 \times 10^{-6}$ & $1{,}01 \times 10^{-1}$ & $7{,}73 \times 10^{-9}$ & $4{,}98 \times 10^{-8}$ & $7{,}76 \times 10^{6}$ & $5{,}96 \times 10^{-1}$ & $3{,}84 \times 10^{0}$ & $1{,}29 \times 10^{-15}$ & $2{,}03 \times 10^{-9}$ \\
+        $2{,}35 \times 10^{-6}$ & $1{,}87 \times 10^{-1}$ & $9{,}27 \times 10^{-9}$ & $2{,}87 \times 10^{-7}$ & $2{,}71 \times 10^{7}$ & $1{,}34 \times 10^{0}$ & $4{,}17 \times 10^{1}$ & $1{,}47 \times 10^{-15}$ & $8{,}76 \times 10^{-9}$ \\
+        $1{,}25 \times 10^{-6}$ & $4{,}97 \times 10^{-1}$ & $5{,}43 \times 10^{-8}$ & $3{,}25 \times 10^{-7}$ & $1{,}36 \times 10^{8}$ & $1{,}48 \times 10^{1}$ & $8{,}87 \times 10^{1}$ & $9{,}19 \times 10^{-16}$ & $7{,}97 \times 10^{-9}$ \\
+        $6{,}65 \times 10^{-7}$ & $1{,}14 \times 10^{0}$ & $7{,}96 \times 10^{-8}$ & $2{,}34 \times 10^{-7}$ & $5{,}86 \times 10^{8}$ & $4{,}08 \times 10^{1}$ & $1{,}20 \times 10^{2}$ & $5{,}64 \times 10^{-16}$ & $5{,}62 \times 10^{-9}$ \\
+        $3{,}54 \times 10^{-7}$ & $9{,}20 \times 10^{-1}$ & $5{,}11 \times 10^{-8}$ & $2{,}17 \times 10^{-6}$ & $8{,}87 \times 10^{8}$ & $4{,}93 \times 10^{1}$ & $2{,}09 \times 10^{3}$ & $4{,}93 \times 10^{-16}$ & $7{,}83 \times 10^{-8}$ \\
+        $1{,}88 \times 10^{-7}$ & $9{,}89 \times 10^{-1}$ & $7{,}10 \times 10^{-8}$ & $5{,}30 \times 10^{-6}$ & $1{,}79 \times 10^{9}$ & $1{,}29 \times 10^{2}$ & $9{,}61 \times 10^{3}$ & $8{,}01 \times 10^{-16}$ & $1{,}04 \times 10^{-7}$ \\
+        $1{,}00 \times 10^{-7}$ & $9{,}98 \times 10^{-1}$ & $3{,}10 \times 10^{-7}$ & $3{,}45 \times 10^{-6}$ & $3{,}41 \times 10^{9}$ & $1{,}06 \times 10^{3}$ & $1{,}18 \times 10^{4}$ & $1{,}30 \times 10^{-15}$ & $1{,}52 \times 10^{-7}$ \\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
 \end{document}
