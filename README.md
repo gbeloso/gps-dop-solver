@@ -141,9 +141,11 @@ python -m unittest discover -s tests -v
 
 ### 4. Saídas esperadas
 
-O Eixo C gera **cinco CSVs, um log e quatro gráficos PNG**. Com `--sem-figuras`,
-gera somente os cinco CSVs e o log. Os caminhos abaixo são relativos à raiz
-do repositório ou ao diretório informado em `--saida`:
+O Eixo C gera **seis CSVs, um log e cinco gráficos PNG**. Com `--sem-figuras`,
+gera somente os seis CSVs e o log. Todas as posições de satélites são **sintéticas**,
+geradas a partir de `(azimute, elevação)` e raio orbital nominal de `26.560 km` (sem
+efemérides reais). Os caminhos abaixo são relativos à raiz do repositório ou ao
+diretório informado em `--saida`:
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -151,9 +153,11 @@ do repositório ou ao diretório informado em `--saida`:
 | `results/csv/exp3_convergencia_historico.csv` | Estado inicial `k=0` e atualizações, com passo, resíduo no mesmo estado, erros, ordem empírica e diagnósticos |
 | `results/csv/exp3_criterio_parada.csv` | Comparação das tolerâncias e dos limites de iteração |
 | `results/csv/exp3_solucoes_espurias.csv` | Candidatas algébricas, validações/rejeições e execuções de Gauss–Newton para investigar outras raízes |
+| `results/csv/exp3_bacia_espuria.csv` | Mapeamento 1D e 2D (com `b_0 = 0`) da região de partida que converge à raiz verdadeira, à raiz espúria ou falha |
 | `results/csv/exp3_observacoes.csv` | Coordenadas dos satélites e pseudodistâncias, permitindo recalcular os resíduos |
 | `results/logs/experiments_C.log` | Parâmetros, versões Python/NumPy, diagnósticos por cenário e conclusões medidas |
 | `figs/exp3_erro.png` | Erro do estado em relação à referência por iteração, em escala logarítmica |
 | `figs/exp3_ordem.png` | Estimativas válidas da ordem de convergência |
 | `figs/exp3_iteracoes.png` | Comparação do número de iterações por geometria, ruído e chute |
 | `figs/exp3_parada.png` | Efeito da tolerância no número de iterações e no erro físico |
+| `figs/exp3_bacia_espuria.png` | Mapa 2D da bacia de atração da raiz espúria versus raiz verdadeira (`b_0 = 0`) |

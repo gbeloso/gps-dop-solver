@@ -7,8 +7,13 @@ espaciais e de relógio estão em metros; os ângulos estão em graus.
 C.1 compara centro da Terra e posição a 10 km, compartilhando as observações.
 C.2 estima ordens locais nos sistemas determinados e sobredeterminados.
 C.3 separa varreduras de tolerância e de orçamento de iterações.
-C.4 investiga anéis quase degenerados e satélites exatamente repetidos.
-C.5 valida candidatas algébricas e investiga suas bacias de atração com GN.
+C.4 investiga anéis quase coplanares, satélites quase colineares com o receptor
+    e satélites exatamente repetidos.
+C.5 valida candidatas algébricas e mapeia a bacia de atração (1D e 2D) da raiz
+    espúria em um caso concreto com Gauss–Newton.
+
+Posições dos satélites: sintéticas, geradas a partir de pares (azimute, elevação)
+e raio orbital R_ORBITA_M = 26.560 km (sem uso nem invenção de efemérides reais).
 
 O método experimental é o solver existente, QR Householder em float64.
 SVD/lstsq são somente diagnósticos e referência local independente da resolução
@@ -65,7 +70,8 @@ LIMITE_KAPPA = 1e8
 PISO_ERRO_M = 1e-7
 LIMITE_ALTITUDE_M = 100_000.0  # Filtro ilustrativo no modelo esférico.
 NOMES_CSV = dict(resumo="convergencia_resumo", historico="convergencia_historico",
-                 parada="criterio_parada", espurias="solucoes_espurias", observacoes="observacoes")
+                 parada="criterio_parada", espurias="solucoes_espurias",
+                 bacia="bacia_espuria", observacoes="observacoes")
 
 
 def _campos_estado(estado) -> dict:
@@ -368,7 +374,9 @@ def _salvar_figura(fig, pasta: Path, nome: str) -> None:
     plt.close(fig)
 
 
-def _gerar_figuras(raiz: Path, resumo: list[dict], historico: list[dict], parada: list[dict]) -> None:
+def _gerar_figuras(raiz: Path, resumo: list[dict], historico: list[dict],
+                   parada: list[dict], bacia: list[dict] | None = None,
+                   selecionada=None) -> None:
     """Figuras PNG sem interface gráfica; zeros/NaN são omitidos na escala log."""
     import matplotlib
     matplotlib.use("Agg")
@@ -422,6 +430,77 @@ def _gerar_figuras(raiz: Path, resumo: list[dict], historico: list[dict], parada
                   rotation=45, ha="right")
     ax.set_ylabel("Iterações")
     _salvar_figura(fig, pasta, "iteracoes")
+    if bacia and selecionada is not None:
+        _gerar_figura_bacia(pasta, bacia, selecionada)
+
+
+def _gerar_figura_bacia(pasta: Path, bacia: list[dict], selecionada) -> None:
+    """Mapa 2D da bacia de atração (raiz verdadeira vs. espúria vs. falha) em b_0 = 0."""
+    import matplotlib.pyplot as plt
+    from matplotlib.colors import ListedColormap
+    from matplotlib.patches import Patch
+
+    pontos_2d = [r for r in bacia if r["tipo_malha"] == "grade_2d"]
+    if not pontos_2d:
+        return
+    geom, s, _, candidatas = selecionada
+    c_esp = next(
+        (c for c in candidatas if c["candidata_valida"] and c["erro_pos_m"] > TOL_EQUIVALENCIA_M),
+        None,
+    )
+    if c_esp is None:
+        return
+    x_esp = np.array([c_esp["x_m"], c_esp["y_m"], c_esp["z_m"]])
+    xy_esp = np.array([x_esp[0], x_esp[1], 0.0])
+    e_lat = xy_esp / np.linalg.norm(xy_esp)
+
+    us = sorted({r["u_lat_km"] for r in pontos_2d})
+    zs = sorted({r["z_inicial_km"] for r in pontos_2d})
+    mapa_cod = {"raiz_verdadeira": 0, "raiz_espuria": 1, "nao_convergencia": 2}
+    idx_u = {val: i for i, val in enumerate(us)}
+    idx_z = {val: i for i, val in enumerate(zs)}
+    grade = np.full((len(zs), len(us)), 2, dtype=int)
+    for r in pontos_2d:
+        grade[idx_z[r["z_inicial_km"]], idx_u[r["u_lat_km"]]] = mapa_cod.get(r["destino"], 2)
+
+    fig, ax = plt.subplots(figsize=(8.5, 7.0))
+    cmap = ListedColormap(["#4c78a8", "#e45756", "#d9d9d9"])
+    ax.pcolormesh(us, zs, grade, cmap=cmap, vmin=0, vmax=2, shading="nearest")
+
+    # Círculos de referência: superfície terrestre e órbita nominal
+    ang = np.linspace(0.0, 2.0 * np.pi, 360)
+    ax.plot((R_TERRA_M / 1e3) * np.cos(ang), (R_TERRA_M / 1e3) * np.sin(ang),
+            "k--", linewidth=1.0, label="Superfície da Terra (6.371 km)")
+    ax.plot((R_ORBITA_M / 1e3) * np.cos(ang), (R_ORBITA_M / 1e3) * np.sin(ang),
+            "k:", linewidth=1.0, label="Órbita nominal (26.560 km)")
+
+    # Projeção dos satélites, raiz verdadeira e raiz espúria no plano (e_lat, e_z)
+    sat_u = [float(np.dot(si, e_lat)) / 1e3 for si in s]
+    sat_z = [float(si[2]) / 1e3 for si in s]
+    ax.scatter(sat_u, sat_z, marker="^", s=70, color="#2ca02c", edgecolor="black",
+               zorder=5, label="Satélites (projeção)")
+    ax.scatter([0.0], [R_TERRA_M / 1e3], marker="*", s=160, color="white", edgecolor="black",
+               zorder=6, label="Raiz verdadeira")
+    ax.scatter([float(np.dot(x_esp, e_lat)) / 1e3], [x_esp[2] / 1e3], marker="X", s=110,
+               color="yellow", edgecolor="black", zorder=6, label="Raiz espúria")
+
+    handles, labels = ax.get_legend_handles_labels()
+    regioes = [
+        Patch(facecolor="#4c78a8", label="Converge à raiz verdadeira"),
+        Patch(facecolor="#e45756", label="Converge à raiz espúria"),
+        Patch(facecolor="#d9d9d9", label="Não converge / diverge"),
+    ]
+    ax.legend(handles=regioes + handles, loc="lower left", fontsize=8.5, framealpha=0.92)
+    ax.set(
+        xlabel="Coordenada lateral no plano da raiz espúria u_lat (km)",
+        ylabel="Coordenada vertical z (km)",
+        title=f"Eixo C.5 — Bacia de atração ({geom}, b_0 = 0 m)",
+        xlim=(min(us), max(us)),
+        ylim=(min(zs), max(zs)),
+    )
+    ax.set_aspect("equal", adjustable="box")
+    ax.grid(True, alpha=0.25)
+    _salvar_figura(fig, pasta, "bacia_espuria")
 
 
 def _validar_parametros(seed, sigma_m, tol_passo_m, max_iter) -> None:
@@ -468,12 +547,36 @@ def _varrer_parada(tabelas, s, rho, **opcoes) -> None:
             tabelas["parada"].append(r)
 
 
+def gerar_geometria_quase_colinear(delta_deg: float) -> np.ndarray:
+    """Gera 4 satélites distintos quase colineares com o receptor no zênite.
+
+    Usa elevações distintas dentro de um cone de abertura ``delta_deg`` em torno
+    do zênite e raios orbitais distintos em +/-1,5% de R_ORBITA_M (dentro de
+    E_MAX_ORBITA), evitando coincidir com o caso de anel de elevação constante
+    ou com satélites idênticos.
+    """
+    azimutes = (0.0, 90.0, 180.0, 270.0)
+    fatores_el = (1.0, 0.8, 0.6, 0.4)
+    fatores_raio = (0.985, 0.995, 1.005, 1.015)
+    return np.vstack([
+        satelite_na_orbita(
+            X_REAL[:3],
+            az_el_para_versor(az, 90.0 - f_el * delta_deg),
+            raio_orbita_m=R_ORBITA_M * f_r,
+        )
+        for az, f_el, f_r in zip(azimutes, fatores_el, fatores_raio)
+    ])
+
+
 def _geometrias_estudos() -> tuple:
     principais = [(nome, gerar_constelacao_por_az_el(angulos)) for nome, angulos in
                   (("boa", CONSTELACAO_BOA_DEG), ("ruim", CONSTELACAO_RUIM_DEG), ("oito", ANGULOS_OITO_DEG))]
     degeneradas = [(f"anel_{delta:g}", gerar_constelacao_por_az_el(gerar_geometria_anel_perturbado(delta)))
                    for delta in (1.0, 1e-3, 1e-6, 1e-9)]
     degeneradas.append(("repetidos", np.repeat(principais[0][1][:1], 4, axis=0)))
+    # Satélites distintos quase colineares com o receptor (após os cenários base para preservar a sequência do RNG)
+    for delta in (1.0, 1e-2, 1e-4):
+        degeneradas.append((f"colinear_{delta:g}", gerar_geometria_quase_colinear(delta)))
     return ("C1_C2", principais), ("C4", degeneradas)
 
 
@@ -519,6 +622,79 @@ def _chutes_espurios(candidatas) -> dict:
     return chutes
 
 
+def _classificar_destino_bacia(s, rho, x0_m: np.ndarray, b0_m: float, x_esp: np.ndarray,
+                                tol_passo_m: float, max_iter: int) -> tuple[str, int, str]:
+    """Executa GN a partir de (x0_m, b0_m) e classifica o destino frente às duas raízes."""
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        try:
+            res = resolver_gauss_newton(
+                s, rho, x0_m, b0_m, metodo_linear="qr_hh",
+                dtype=np.float64, tol_passo_m=tol_passo_m, max_iter=max_iter,
+            )
+        except (np.linalg.LinAlgError, ValueError, FloatingPointError):
+            return "nao_convergencia", 0, "excecao_experimental"
+    if not res.convergiu:
+        return "nao_convergencia", res.iteracoes, res.motivo_parada
+    final = np.r_[res.x_m, res.b_m]
+    if np.linalg.norm(final - X_REAL) <= TOL_EQUIVALENCIA_M:
+        return "raiz_verdadeira", res.iteracoes, res.motivo_parada
+    if np.linalg.norm(final - x_esp) <= TOL_EQUIVALENCIA_M:
+        return "raiz_espuria", res.iteracoes, res.motivo_parada
+    return "nao_convergencia", res.iteracoes, "outra_solucao"
+
+
+def _mapear_bacia_espuria(tabelas, selecionada, *, tol_passo_m: float, max_iter: int) -> None:
+    """Mapeia a região de partida (1D e 2D, com b_0 = 0) que converge à raiz espúria.
+
+    1D: varredura ao longo da reta x(t) = (1 - t) x_real + t x_esp, t in [-0.2, 1.4].
+    2D: grade 31x31 no plano gerado pelo eixo vertical e_z e pela projeção horizontal
+        de x_esp (e_lat), cobrindo u_lat in [-25.000, 25.000] km e z in [-10.000, 45.000] km.
+    """
+    if selecionada is None:
+        return
+    geom, s, rho, candidatas = selecionada
+    c_esp = next(
+        (c for c in candidatas if c["candidata_valida"] and c["erro_pos_m"] > TOL_EQUIVALENCIA_M),
+        None,
+    )
+    if c_esp is None:
+        return
+    x_esp = np.array([c_esp["x_m"], c_esp["y_m"], c_esp["z_m"], c_esp["b_m"]])
+    xy_esp = np.array([x_esp[0], x_esp[1], 0.0])
+    norm_xy = float(np.linalg.norm(xy_esp))
+    e_lat = xy_esp / norm_xy if norm_xy > 0.0 else np.array([1.0, 0.0, 0.0])
+    e_z = np.array([0.0, 0.0, 1.0])
+
+    # Varredura 1D na reta entre a raiz verdadeira e a raiz espúria (b_0 = 0)
+    for t in np.linspace(-0.2, 1.4, 17):
+        x0 = (1.0 - t) * X_REAL[:3] + t * x_esp[:3]
+        destino, it, motivo = _classificar_destino_bacia(
+            s, rho, x0, 0.0, x_esp, tol_passo_m, max_iter
+        )
+        tabelas["bacia"].append(dict(
+            geometria=geom, tipo_malha="reta_1d", parametro_t=float(t),
+            u_lat_km=float(np.dot(x0, e_lat)) / 1e3, z_inicial_km=float(x0[2]) / 1e3,
+            x_inicial_m=float(x0[0]), y_inicial_m=float(x0[1]), z_inicial_m=float(x0[2]),
+            b_inicial_m=0.0, raio_inicial_km=float(np.linalg.norm(x0)) / 1e3,
+            destino=destino, iteracoes=it, motivo_parada=motivo,
+        ))
+
+    # Grade 2D no plano (e_lat, e_z) com b_0 = 0
+    for z_km in np.linspace(-10_000.0, 45_000.0, 31):
+        for u_km in np.linspace(-25_000.0, 25_000.0, 31):
+            x0 = (u_km * 1e3) * e_lat + (z_km * 1e3) * e_z
+            destino, it, motivo = _classificar_destino_bacia(
+                s, rho, x0, 0.0, x_esp, tol_passo_m, max_iter
+            )
+            tabelas["bacia"].append(dict(
+                geometria=geom, tipo_malha="grade_2d", parametro_t=float("nan"),
+                u_lat_km=float(u_km), z_inicial_km=float(z_km),
+                x_inicial_m=float(x0[0]), y_inicial_m=float(x0[1]), z_inicial_m=float(x0[2]),
+                b_inicial_m=0.0, raio_inicial_km=float(np.linalg.norm(x0)) / 1e3,
+                destino=destino, iteracoes=it, motivo_parada=motivo,
+            ))
+
+
 def _investigar_espurias(tabelas, **parametros):
     """Valida todas as candidatas; reutiliza as medidas e raízes ao executar GN."""
     casos, selecionada, prioridade = [], None, -1
@@ -545,6 +721,10 @@ def _investigar_espurias(tabelas, **parametros):
         resultados = _executar_chutes(tabelas, s, rho, _chutes_espurios(candidatas), dados,
                                      dados=dados, geometria=geom, estudo="C5", sigma_m=0.0, **parametros)
         tabelas["espurias"].extend(dict(tipo="gauss_newton", **r) for r in resultados)
+    _mapear_bacia_espuria(
+        tabelas, selecionada,
+        tol_passo_m=parametros["tol_passo_m"], max_iter=parametros["max_iter"],
+    )
     return selecionada
 
 
@@ -560,6 +740,7 @@ def _escrever_log(raiz, tabelas, selecionada, gerar_figuras, *, seed, sigma_m, t
         f"Tolerancias: raiz={TOL_RAIZ_M} m, equivalencia={TOL_EQUIVALENCIA_M} m, "
         f"gradiente={TOL_ESTACIONARIEDADE_M} m, piso={PISO_ERRO_M} m, altitude={LIMITE_ALTITUDE_M} m",
         "Referencia ruidosa: SVD float64, 25 correcoes, dois inicios; ver metadados nos CSVs.",
+        "Posicoes de satelites: sinteticas, geradas por (azimute, elevacao) e raio orbital 26560 km (sem efemerides reais).",
         "Busca espuria: 2 oficiais + 64 constelacoes; elevacao 60..85 graus, raios +/-2%.",
         f"Geometria alternativa selecionada: {selecionada[0] if selecionada else 'nenhuma'}",
         f"Cenarios: {len(resumos)} | Estados: {len(historicos)} | Classificacoes: {classes}",
@@ -588,6 +769,32 @@ def _escrever_log(raiz, tabelas, selecionada, gerar_figuras, *, seed, sigma_m, t
     conclusoes.append(f"C5: {len(alternativas)} convergencias a outra raiz valida.")
     for r in alternativas:
         log.append(f"C5 {r['cenario']}: raio={r['raio_pos_m']:.9g} m, fora_orbita={r['fora_orbita']}")
+    bacia = tabelas["bacia"]
+    if bacia:
+        reta = [b for b in bacia if b["tipo_malha"] == "reta_1d"]
+        grade = [b for b in bacia if b["tipo_malha"] == "grade_2d"]
+        cont_reta = dict(sorted(Counter(b["destino"] for b in reta).items()))
+        cont_grade = dict(sorted(Counter(b["destino"] for b in grade).items()))
+        t_esp = [b["parametro_t"] for b in reta if b["destino"] == "raiz_espuria"]
+        r_esp_2d = [b["raio_inicial_km"] for b in grade if b["destino"] == "raiz_espuria"]
+        z_esp_2d = [b["z_inicial_km"] for b in grade if b["destino"] == "raiz_espuria"]
+        log.append(
+            f"C5 bacia 1D (b0=0, {len(reta)} pts): {cont_reta}; "
+            f"t_espuria={[round(v, 3) for v in t_esp]}"
+        )
+        if r_esp_2d:
+            log.append(
+                f"C5 bacia 2D (b0=0, {len(grade)} pts): {cont_grade}; "
+                f"regiao espuria: raio_inicial=[{min(r_esp_2d):.1f}, {max(r_esp_2d):.1f}] km, "
+                f"z_inicial=[{min(z_esp_2d):.1f}, {max(z_esp_2d):.1f}] km"
+            )
+        else:
+            log.append(f"C5 bacia 2D (b0=0, {len(grade)} pts): {cont_grade}")
+        conclusoes.append(
+            f"C5 bacia 2D (b0=0): {cont_grade.get('raiz_verdadeira', 0)} real, "
+            f"{cont_grade.get('raiz_espuria', 0)} espuria, "
+            f"{cont_grade.get('nao_convergencia', 0)} falha em {len(grade)} pontos."
+        )
     log.extend([
         "C3: 1e-6 m limita o incremento, nao o erro fisico; ver custo/erro/residuo na varredura.",
         "C3: apertar a tolerancia pode causar estagnacao por arredondamento; max_iter limita o custo.",
@@ -624,7 +831,10 @@ def executar_eixo_c(*, seed: int = SEED_EIXO_C, sigma_m: float = SIGMA_VALIDACAO
     for chave, nome in NOMES_CSV.items():
         _escrever_csv(raiz / "results" / "csv" / f"exp3_{nome}.csv", tabelas[chave])
     if gerar_figuras:
-        _gerar_figuras(raiz, tabelas["resumo"], tabelas["historico"], tabelas["parada"])
+        _gerar_figuras(
+            raiz, tabelas["resumo"], tabelas["historico"],
+            tabelas["parada"], tabelas["bacia"], selecionada,
+        )
     _escrever_log(raiz, tabelas, selecionada, gerar_figuras, sigma_m=sigma_m, **parametros)
     return tabelas
 
