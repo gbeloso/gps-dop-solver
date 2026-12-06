@@ -69,9 +69,9 @@ Sabendo que $\hat{\rho}_i(\mathbf{x}_{\text{real}}, b_{\text{real}}) = \rho_i - 
 \rho_i - \hat{\rho}_i(\hat{\mathbf{x}}, \hat{b}) \approx \varepsilon_i - G_i \mathbf{e} \implies \mathbf{r}(\hat{\mathbf{x}}, \hat{b}) \approx \boldsymbol{\varepsilon} - G\mathbf{e}
 \end{equation}
 
-Como o método de mínimos quadrados (Gauss--Newton) busca minimizar a norma do vetor de resíduos, assumimos que, no ponto ótimo estimado, o resíduo pós-ajuste é aproximadamente nulo ($\mathbf{r}(\hat{\mathbf{x}}, \hat{b}) \approx \mathbf{0}$). Logo:
+Como o método de mínimos quadrados busca minimizar $\|\mathbf{r}(\hat{\mathbf{x}}, \hat{b})\|_2^2 \approx \|\boldsymbol{\varepsilon} - G\mathbf{e}\|_2^2$, na estimativa linearizada o erro $\mathbf{e}$ satisfaz a condição de otimalidade $G^\top (\boldsymbol{\varepsilon} - G\mathbf{e}) = \mathbf{0}$, isto é, resolve o problema de mínimos quadrados:
 \begin{equation}
-\mathbf{0} \approx \boldsymbol{\varepsilon} - G\mathbf{e} \implies G\mathbf{e} \approx \boldsymbol{\varepsilon}
+G\mathbf{e} \approx \boldsymbol{\varepsilon}
 \end{equation}
 
 \section{Solução de Mínimos Quadrados para o Erro}
