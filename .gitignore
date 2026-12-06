@@ -11,12 +11,6 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Resultados gerados pelos experimentos (mantém os .gitkeep)
-/results/csv/*.csv
-/results/logs/*.log
-/figs/*.png
-/figs/*.pdf
-
 # Notebooks / ferramentas
 .ipynb_checkpoints/
 
