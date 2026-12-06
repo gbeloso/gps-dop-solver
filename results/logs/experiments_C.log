@@ -1,0 +1,125 @@
+Timestamp UTC: 2026-12-06T22:40:51.949260+00:00
+Python: 3.14.7 | NumPy: 2.5.5
+Comando: C:\projetos\gps-dop-solver\src\experiments_C.py
+seed=303, sigma_m=5.0, tol_passo_m=1e-06, max_iter=50, qr_hh/float64
+Tolerancias: raiz=0.0001 m, equivalencia=0.001 m, gradiente=1e-05 m, piso=1e-07 m, altitude=100000.0 m
+Referencia ruidosa: SVD float64, 25 correcoes, dois inicios; ver metadados nos CSVs.
+Posicoes de satelites: sinteticas, geradas por (azimute, elevacao) e raio orbital 26560 km (sem efemerides reais).
+Busca espuria: 2 oficiais + 64 constelacoes; elevacao 60..85 graus, raios +/-2%.
+Geometria alternativa selecionada: busca_07
+Cenarios: 81 | Estados: 1003 | Classificacoes: {'geometria_degenerada': 22, 'inconclusivo': 5, 'minimo_nao_nulo': 11, 'nao_convergencia': 10, 'raiz_alternativa_valida': 1, 'raiz_dados_ruidosos': 4, 'raiz_verdadeira': 28}
+Historico: k=0 inicial; cada residuo foi recalculado no estado da mesma linha.
+Ordem na linha k: erros de k-2,k-1,k. NaN e motivo indicam estimativa indisponivel.
+Poucas ordens uteis nao provam uma taxa assintotica; nao calcular media do transiente.
+boa_sigma0_centro: it=6, tol_passo, raiz_verdadeira, erro_pos=3.94926198e-09 m, residuo=9.12506037e-09 m, posto=4, kappa=3.8135, gradiente=1.58072e-08, detalhe=
+boa_sigma0_10km: it=3, tol_passo, raiz_verdadeira, erro_pos=5.89038184e-09 m, residuo=3.7252903e-09 m, posto=4, kappa=3.8135, gradiente=5.26836e-09, detalhe=
+boa_sigma5_centro: it=6, tol_passo, raiz_dados_ruidosos, erro_pos=4.30268184 m, residuo=7.4505806e-09 m, posto=4, kappa=3.8135, gradiente=1.14719e-08, detalhe=
+boa_sigma5_10km: it=3, tol_passo, raiz_dados_ruidosos, erro_pos=4.30268184 m, residuo=3.7252903e-09 m, posto=4, kappa=3.8135, gradiente=5.26836e-09, detalhe=
+ruim_sigma0_centro: it=6, tol_passo, raiz_verdadeira, erro_pos=2.80444567e-07 m, residuo=0 m, posto=4, kappa=766.167, gradiente=0, detalhe=
+ruim_sigma0_10km: it=4, tol_passo, raiz_verdadeira, erro_pos=2.01630831e-07 m, residuo=0 m, posto=4, kappa=766.167, gradiente=0, detalhe=
+ruim_sigma5_centro: it=6, tol_passo, raiz_dados_ruidosos, erro_pos=1009.30864 m, residuo=0 m, posto=4, kappa=766.093, gradiente=0, detalhe=
+ruim_sigma5_10km: it=4, tol_passo, raiz_dados_ruidosos, erro_pos=1009.30864 m, residuo=0 m, posto=4, kappa=766.093, gradiente=0, detalhe=
+oito_sigma0_centro: it=6, tol_passo, raiz_verdadeira, erro_pos=2.19505003e-09 m, residuo=0 m, posto=4, kappa=5.24175, gradiente=0, detalhe=
+oito_sigma0_10km: it=3, tol_passo, raiz_verdadeira, erro_pos=5.24812389e-09 m, residuo=7.4505806e-09 m, posto=4, kappa=5.24175, gradiente=1.8934e-08, detalhe=
+parada_oito_sigma0_tolerancia_0.01: it=5, tol_passo, raiz_verdadeira, erro_pos=4.65616015e-09 m, residuo=7.4505806e-09 m, posto=4, kappa=5.24175, gradiente=1.90763e-08, detalhe=
+parada_oito_sigma0_tolerancia_0.0001: it=5, tol_passo, raiz_verdadeira, erro_pos=4.65616015e-09 m, residuo=7.4505806e-09 m, posto=4, kappa=5.24175, gradiente=1.90763e-08, detalhe=
+parada_oito_sigma0_tolerancia_1e-06: it=6, tol_passo, raiz_verdadeira, erro_pos=2.19505003e-09 m, residuo=0 m, posto=4, kappa=5.24175, gradiente=0, detalhe=
+parada_oito_sigma0_tolerancia_1e-08: it=6, tol_passo, raiz_verdadeira, erro_pos=2.19505003e-09 m, residuo=0 m, posto=4, kappa=5.24175, gradiente=0, detalhe=
+parada_oito_sigma0_tolerancia_1e-10: it=7, tol_passo, raiz_verdadeira, erro_pos=2.19505003e-09 m, residuo=0 m, posto=4, kappa=5.24175, gradiente=0, detalhe=
+parada_oito_sigma0_max_iter_5: it=5, max_iter, nao_convergencia, erro_pos=4.65616015e-09 m, residuo=7.4505806e-09 m, posto=4, kappa=5.24175, gradiente=1.90763e-08, detalhe=
+parada_oito_sigma0_max_iter_10: it=6, tol_passo, raiz_verdadeira, erro_pos=2.19505003e-09 m, residuo=0 m, posto=4, kappa=5.24175, gradiente=0, detalhe=
+parada_oito_sigma0_max_iter_25: it=6, tol_passo, raiz_verdadeira, erro_pos=2.19505003e-09 m, residuo=0 m, posto=4, kappa=5.24175, gradiente=0, detalhe=
+parada_oito_sigma0_max_iter_50: it=6, tol_passo, raiz_verdadeira, erro_pos=2.19505003e-09 m, residuo=0 m, posto=4, kappa=5.24175, gradiente=0, detalhe=
+oito_sigma5_centro: it=6, tol_passo, minimo_nao_nulo, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.37319e-08, detalhe=
+oito_sigma5_10km: it=3, tol_passo, minimo_nao_nulo, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=2.00432e-08, detalhe=
+parada_oito_sigma5_tolerancia_0.01: it=5, tol_passo, minimo_nao_nulo, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.75823e-08, detalhe=
+parada_oito_sigma5_tolerancia_0.0001: it=5, tol_passo, minimo_nao_nulo, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.75823e-08, detalhe=
+parada_oito_sigma5_tolerancia_1e-06: it=6, tol_passo, minimo_nao_nulo, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.37319e-08, detalhe=
+parada_oito_sigma5_tolerancia_1e-08: it=6, tol_passo, minimo_nao_nulo, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.37319e-08, detalhe=
+parada_oito_sigma5_tolerancia_1e-10: it=50, max_iter, nao_convergencia, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.2616e-08, detalhe=
+parada_oito_sigma5_max_iter_5: it=5, max_iter, nao_convergencia, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.75823e-08, detalhe=
+parada_oito_sigma5_max_iter_10: it=6, tol_passo, minimo_nao_nulo, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.37319e-08, detalhe=
+parada_oito_sigma5_max_iter_25: it=6, tol_passo, minimo_nao_nulo, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.37319e-08, detalhe=
+parada_oito_sigma5_max_iter_50: it=6, tol_passo, minimo_nao_nulo, erro_pos=11.0006214 m, residuo=10.1298443 m, posto=4, kappa=5.24174, gradiente=1.37319e-08, detalhe=
+anel_1_sigma0_centro: it=6, tol_passo, raiz_verdadeira, erro_pos=3.91166482e-08 m, residuo=0 m, posto=4, kappa=260.454, gradiente=0, detalhe=
+anel_1_sigma0_10km: it=4, tol_passo, raiz_verdadeira, erro_pos=7.63791099e-08 m, residuo=9.12506037e-09 m, posto=4, kappa=260.454, gradiente=2.52181e-08, detalhe=
+anel_1_sigma5_centro: it=6, tol_passo, minimo_nao_nulo, erro_pos=799.145361 m, residuo=10.9552266 m, posto=4, kappa=260.467, gradiente=4.92758e-09, detalhe=
+anel_1_sigma5_10km: it=4, tol_passo, minimo_nao_nulo, erro_pos=799.145361 m, residuo=10.9552266 m, posto=4, kappa=260.467, gradiente=5.55398e-09, detalhe=
+anel_0.001_sigma0_centro: it=7, tol_passo, raiz_verdadeira, erro_pos=1.55223534e-05 m, residuo=0 m, posto=4, kappa=259381, gradiente=0, detalhe=
+anel_0.001_sigma0_10km: it=6, tol_passo, raiz_verdadeira, erro_pos=0.000103079714 m, residuo=0 m, posto=4, kappa=259381, gradiente=0, detalhe=
+anel_0.001_sigma5_centro: it=50, max_iter, nao_convergencia, erro_pos=174771.658 m, residuo=8.05179901 m, posto=4, kappa=262169, gradiente=9.77923e-09, detalhe=
+anel_0.001_sigma5_10km: it=50, max_iter, nao_convergencia, erro_pos=174771.658 m, residuo=8.05179902 m, posto=4, kappa=262169, gradiente=1.33867e-08, detalhe=
+anel_1e-06_sigma0_centro: it=5, tol_passo, inconclusivo, erro_pos=0.152526638 m, residuo=0 m, posto=4, kappa=2.5938e+08, gradiente=0, detalhe=
+anel_1e-06_sigma0_10km: it=50, max_iter, nao_convergencia, erro_pos=24072497 m, residuo=99837876.7 m, posto=4, kappa=5.94771e+08, gradiente=3.25361e+08, detalhe=
+anel_1e-06_sigma5_centro: it=32, matriz_singular, geometria_degenerada, erro_pos=8.55181894e+131 m, residuo=2.09475928e+132 m, posto=1, kappa=inf, gradiente=7.25646e+132, detalhe=
+anel_1e-06_sigma5_10km: it=50, max_iter, geometria_degenerada, erro_pos=2.85739561e+18 m, residuo=518547.044 m, posto=3, kappa=2.17076e+22, gradiente=1.7963e+06, detalhe=
+anel_1e-09_sigma0_centro: it=5, tol_passo, inconclusivo, erro_pos=209.096198 m, residuo=0 m, posto=4, kappa=2.59373e+11, gradiente=0, detalhe=
+anel_1e-09_sigma0_10km: it=50, max_iter, nao_convergencia, erro_pos=167821.429 m, residuo=56056376.9 m, posto=4, kappa=1.06999e+08, gradiente=1.55113e+08, detalhe=
+anel_1e-09_sigma5_centro: it=3, matriz_singular, geometria_degenerada, erro_pos=1.48498145e+15 m, residuo=7.2748937e+15 m, posto=3, kappa=4.18884e+24, gradiente=2.5201e+16, detalhe=
+anel_1e-09_sigma5_10km: it=50, max_iter, geometria_degenerada, erro_pos=4.91323248e+17 m, residuo=1142559.73 m, posto=3, kappa=4.93417e+16, gradiente=3.95794e+06, detalhe=
+repetidos_sigma0_centro: it=1, matriz_singular, geometria_degenerada, erro_pos=6371000 m, residuo=12699122.7 m, posto=1, kappa=inf, gradiente=3.59185e+07, detalhe=
+repetidos_sigma0_10km: it=1, matriz_singular, geometria_degenerada, erro_pos=10000 m, residuo=5995.05133 m, posto=1, kappa=2.98682e+51, gradiente=16956.6, detalhe=
+repetidos_sigma5_centro: it=1, matriz_singular, geometria_degenerada, erro_pos=6371000 m, residuo=12699133.4 m, posto=1, kappa=inf, gradiente=3.59186e+07, detalhe=
+repetidos_sigma5_10km: it=1, matriz_singular, geometria_degenerada, erro_pos=10000 m, residuo=5984.36297 m, posto=1, kappa=2.98682e+51, gradiente=16926.3, detalhe=
+colinear_1_sigma0_centro: it=13, tol_passo, raiz_verdadeira, erro_pos=4.41274778e-05 m, residuo=0 m, posto=4, kappa=97775.5, gradiente=0, detalhe=
+colinear_1_sigma0_10km: it=50, max_iter, nao_convergencia, erro_pos=4.08504603e-05 m, residuo=5.26835606e-09 m, posto=4, kappa=97775.5, gradiente=1.05365e-08, detalhe=
+colinear_1_sigma5_centro: it=50, max_iter, nao_convergencia, erro_pos=14790.7689 m, residuo=6.45239207e-09 m, posto=4, kappa=97919.9, gradiente=1.58045e-08, detalhe=
+colinear_1_sigma5_10km: it=50, max_iter, nao_convergencia, erro_pos=14790.7689 m, residuo=3.7252903e-09 m, posto=4, kappa=97919.9, gradiente=5.26836e-09, detalhe=
+colinear_0.01_sigma0_centro: it=7, tol_passo, inconclusivo, erro_pos=0.0268869818 m, residuo=0 m, posto=4, kappa=9.77807e+08, gradiente=0, detalhe=
+colinear_0.01_sigma0_10km: it=19, tol_passo, inconclusivo, erro_pos=0.0635719876 m, residuo=0 m, posto=4, kappa=9.77807e+08, gradiente=0, detalhe=
+colinear_0.01_sigma5_centro: it=5, matriz_singular, geometria_degenerada, erro_pos=1.24591002e+25 m, residuo=2.49689298e+25 m, posto=1, kappa=5.18244e+33, gradiente=7.06228e+25, detalhe=
+colinear_0.01_sigma5_10km: it=5, matriz_singular, geometria_degenerada, erro_pos=2.86737456e+24 m, residuo=5.69979533e+24 m, posto=1, kappa=inf, gradiente=1.61215e+25, detalhe=
+colinear_0.0001_sigma0_centro: it=20, tol_passo, inconclusivo, erro_pos=4997.97885 m, residuo=0 m, posto=4, kappa=9.78128e+12, gradiente=0, detalhe=
+colinear_0.0001_sigma0_10km: it=7, matriz_singular, geometria_degenerada, erro_pos=1.08706165e+24 m, residuo=2.17241732e+24 m, posto=1, kappa=3.04393e+53, gradiente=6.14452e+24, detalhe=
+colinear_0.0001_sigma5_centro: it=3, matriz_singular, geometria_degenerada, erro_pos=2.49228467e+21 m, residuo=9.96913858e+21 m, posto=1, kappa=1.92493e+39, gradiente=2.8197e+22, detalhe=
+colinear_0.0001_sigma5_10km: it=4, matriz_singular, geometria_degenerada, erro_pos=1.16055301e+25 m, residuo=2.31959945e+25 m, posto=1, kappa=5.29214e+50, gradiente=6.56082e+25, detalhe=
+espuria_boa_centro: it=6, tol_passo, raiz_verdadeira, erro_pos=3.94926198e-09 m, residuo=9.12506037e-09 m, posto=4, kappa=3.8135, gradiente=1.58072e-08, detalhe=
+espuria_boa_10km: it=3, tol_passo, raiz_verdadeira, erro_pos=5.89038184e-09 m, residuo=3.7252903e-09 m, posto=4, kappa=3.8135, gradiente=5.26836e-09, detalhe=
+espuria_boa_norte_distante: it=6, matriz_singular, geometria_degenerada, erro_pos=8.37300899e+20 m, residuo=17125526.6 m, posto=3, kappa=3.68965e+30, gradiente=4.19129e+07, detalhe=
+espuria_boa_sul_distante: it=8, matriz_singular, geometria_degenerada, erro_pos=5.7391833e+30 m, residuo=1.14782336e+31 m, posto=1, kappa=inf, gradiente=3.24653e+31, detalhe=
+espuria_boa_lateral_distante: it=5, matriz_singular, geometria_degenerada, erro_pos=1.28099013e+24 m, residuo=5.12396051e+24 m, posto=1, kappa=inf, gradiente=1.44927e+25, detalhe=
+espuria_boa_perto_candidata_0: it=3, tol_passo, raiz_verdadeira, erro_pos=4.44147578e-09 m, residuo=6.45239207e-09 m, posto=4, kappa=3.8135, gradiente=5.37971e-09, detalhe=
+espuria_ruim_centro: it=6, tol_passo, raiz_verdadeira, erro_pos=2.80444567e-07 m, residuo=0 m, posto=4, kappa=766.167, gradiente=0, detalhe=
+espuria_ruim_10km: it=4, tol_passo, raiz_verdadeira, erro_pos=2.01630831e-07 m, residuo=0 m, posto=4, kappa=766.167, gradiente=0, detalhe=
+espuria_ruim_norte_distante: it=8, matriz_singular, geometria_degenerada, erro_pos=5.1929135e+33 m, residuo=2.07704207e+34 m, posto=1, kappa=2.27823e+34, gradiente=5.87476e+34, detalhe=
+espuria_ruim_sul_distante: it=12, matriz_singular, geometria_degenerada, erro_pos=2.72868217e+23 m, residuo=3.65067876e+23 m, posto=1, kappa=1.74605e+33, gradiente=1.03257e+24, detalhe=
+espuria_ruim_lateral_distante: it=10, matriz_singular, geometria_degenerada, erro_pos=1.96295605e+24 m, residuo=3.72511127e+24 m, posto=1, kappa=inf, gradiente=1.05362e+25, detalhe=
+espuria_ruim_perto_candidata_0: it=3, tol_passo, raiz_verdadeira, erro_pos=1.38041107e-07 m, residuo=7.4505806e-09 m, posto=4, kappa=766.167, gradiente=2.10136e-08, detalhe=
+espuria_busca_07_centro: it=6, tol_passo, raiz_verdadeira, erro_pos=6.45192519e-07 m, residuo=0 m, posto=4, kappa=831.733, gradiente=0, detalhe=
+espuria_busca_07_10km: it=4, tol_passo, raiz_verdadeira, erro_pos=2.98630714e-07 m, residuo=0 m, posto=4, kappa=831.733, gradiente=0, detalhe=
+espuria_busca_07_norte_distante: it=11, matriz_singular, geometria_degenerada, erro_pos=5.30235801e+22 m, residuo=1.97455147e+21 m, posto=1, kappa=2.08877e+33, gradiente=5.58487e+21, detalhe=
+espuria_busca_07_sul_distante: it=11, matriz_singular, geometria_degenerada, erro_pos=3.53876446e+22 m, residuo=9.92342642e+20 m, posto=1, kappa=4.61822e+16, gradiente=2.80677e+21, detalhe=
+espuria_busca_07_lateral_distante: it=12, matriz_singular, geometria_degenerada, erro_pos=7.32519818e+50 m, residuo=1.27796743e+51 m, posto=1, kappa=inf, gradiente=3.61464e+51, detalhe=
+espuria_busca_07_perto_candidata_0: it=3, tol_passo, raiz_verdadeira, erro_pos=4.2100972e-07 m, residuo=5.26835606e-09 m, posto=4, kappa=831.733, gradiente=1.05064e-08, detalhe=
+espuria_busca_07_perto_candidata_1: it=3, tol_passo, raiz_alternativa_valida, erro_pos=22995880.9 m, residuo=3.7252903e-09 m, posto=4, kappa=23.423, gradiente=5.26836e-09, detalhe=
+C2 boa_sigma0_centro: ordens locais validas=[2.7092283814909464, 1.9897818273310843, 1.9997203862634638]; referencia=verdade_simulada
+C2 boa_sigma5_centro: ordens locais validas=[2.709228748982739, 1.9897818143747612, 1.999709703288098]; referencia=svd_duplo_inicio
+C2 ruim_sigma0_centro: ordens locais validas=[2.848008827497642, 1.9988658855316344, 2.0027108243800007]; referencia=verdade_simulada
+C2 ruim_sigma5_centro: ordens locais validas=[2.8481929236918573, 1.9988619645284673, 2.0027106946843953]; referencia=svd_duplo_inicio
+C2 oito_sigma0_centro: ordens locais validas=[2.735961436664352, 2.002759202488805, 1.9979230070280312]; referencia=verdade_simulada
+C2 oito_sigma5_centro: ordens locais validas=[2.7359619788578655, 2.0027536760955944, 1.9954050869424766]; referencia=svd_duplo_inicio
+C5 espuria_busca_07_perto_candidata_1: raio=29217135.8 m, fora_orbita=True
+C5 bacia 1D (b0=0, 17 pts): {'raiz_espuria': 3, 'raiz_verdadeira': 14}; t_espuria=[0.9, 1.0, 1.1]
+C5 bacia 2D (b0=0, 961 pts): {'nao_convergencia': 513, 'raiz_espuria': 19, 'raiz_verdadeira': 429}; regiao espuria: raio_inicial=[19451.5, 42165.0] km, z_inicial=[4666.7, 41333.3] km
+C3: 1e-6 m limita o incremento, nao o erro fisico; ver custo/erro/residuo na varredura.
+C3: apertar a tolerancia pode causar estagnacao por arredondamento; max_iter limita o custo.
+C4: verificar posto e kappa mesmo com residuo zero e parada por passo pequeno.
+C5: ausencia de candidata valida na busca limitada nao prova unicidade global.
+Plausibilidade: altitude radial esferica +/-100 km; nao e altitude geodetica.
+Ruido com n=4 pode ser ajustado exatamente; resíduo nao nulo nao implica falha com n>4.
+Conclusoes medidas:
+C1 boa sigma=0 centro: 6 iteracoes, raiz_verdadeira
+C1 boa sigma=0 10km: 3 iteracoes, raiz_verdadeira
+C1 boa sigma=5 centro: 6 iteracoes, raiz_dados_ruidosos
+C1 boa sigma=5 10km: 3 iteracoes, raiz_dados_ruidosos
+C1 ruim sigma=0 centro: 6 iteracoes, raiz_verdadeira
+C1 ruim sigma=0 10km: 4 iteracoes, raiz_verdadeira
+C1 ruim sigma=5 centro: 6 iteracoes, raiz_dados_ruidosos
+C1 ruim sigma=5 10km: 4 iteracoes, raiz_dados_ruidosos
+C1 oito sigma=0 centro: 6 iteracoes, raiz_verdadeira
+C1 oito sigma=0 10km: 3 iteracoes, raiz_verdadeira
+C1 oito sigma=5 centro: 6 iteracoes, minimo_nao_nulo
+C1 oito sigma=5 10km: 3 iteracoes, minimo_nao_nulo
+C5: 1 convergencias a outra raiz valida.
+C5 bacia 2D (b0=0): 429 real, 19 espuria, 513 falha em 961 pontos.
+Arquivos em C:\projetos\gps-dop-solver\results; figuras=True.
