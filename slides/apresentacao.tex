@@ -18,6 +18,8 @@
 \setbeamertemplate{blocks}[rounded][shadow=false]
 
 % Metadados (fiel à capa de docs/main.tex)
+% Divisão oral: 2 apresentadores (Apresentador 1: Slides 1-5 [00:00-05:00];
+%                                 Apresentador 2: Slides 6-10 [05:00-10:00])
 \title[Trilateração: o problema do GPS]{Cálculo Numérico aplicado ao GPS: resolução de sistemas não lineares e trilateração espacial}
 \subtitle{Trilateração: o problema do GPS}
 \author[UNIFESP]{%
@@ -31,10 +33,14 @@
 
 \begin{document}
 
+% ======================================================================
+\section{Problema}
+% ======================================================================
+
 % ----------------------------------------------------------------------
-% SLIDE 1 — Pergunta e motivação
+% SLIDE 1 — Pergunta e motivação | Apresentador 1 [00:00–01:00]
 % ----------------------------------------------------------------------
-\begin{frame}{1. Pergunta central e motivação}
+\begin{frame}{1. Problema e motivação}
     \begin{block}{Trilateração: o problema do GPS (UNIFESP -- Cálculo Numérico)}
         \small
         Gabriel Augusto Mendonça Beloso (RA 148179) $\cdot$ João Marcelo Constantino Nordemann (RA 168789) \\
@@ -42,25 +48,24 @@
     \end{block}
     \vspace{0.3em}
     \begin{itemize}
-        \item Como a geometria dos satélites no céu determina a precisão da posição GPS?
-        \item Qual é a relação entre o \textbf{GDOP} (engenharia de GPS) e o número de condição $\kappa_2(G)$ (Cálculo Numérico)?
-        \item Mesmo sob ruído idêntico ($\sigma = 5\,\text{m}$), a geometria muda o erro de posição em quase duas ordens de grandeza.
+        \item \textbf{Pergunta central:} como a geometria dos satélites no céu determina a precisão da posição GPS?
+        \item Qual é a relação entre o \textbf{GDOP} (engenharia de GPS) e o número de condição $\kappa_2(G)$?
+        \item Sob o mesmo ruído ($\sigma = 5\,\text{m}$), a geometria altera o erro de posição em quase duas ordens de grandeza.
         \item Três eixos: \textbf{A} (DOP vs.\ $\kappa_2(G)$), \textbf{B} (equações normais vs.\ QR) e \textbf{C} (convergência de Gauss--Newton).
     \end{itemize}
 \end{frame}
-% Roteiro de fala (~1 min):
-% Bom dia/boa tarde a todos. Nosso projeto aplica conceitos de Cálculo Numérico ao problema de trilateração do GPS.
-% Quando um receptor calcula nossa posição, ele recebe sinais com ruído de satélites em órbita.
-% A pergunta central que guiou o trabalho é dupla: primeiro, como a disposição geométrica desses satélites no céu determina a precisão da posição estimada; segundo, qual é a relação entre o GDOP, que receptores comerciais reportam em tempo real, e o número de condição kappa_2(G) que estudamos na disciplina.
-% Como vamos mostrar, sob o exatamente mesmo ruído de 5 metros nas medidas, uma geometria ruim pode multiplicar o erro de posição em quase cem vezes.
-% Para responder a isso de forma rigorosa, dividimos o estudo em três eixos: o Eixo A liga DOP, SVD e Monte Carlo; o Eixo B compara equações normais com fatoração QR; e o Eixo C analisa a convergência e os casos extremos do método de Gauss--Newton.
+% [Apresentador 1 | 00:00–01:00]
+% Bom dia/boa tarde a todos. Eu e [nome do Apresentador 2] vamos apresentar o projeto do nosso grupo sobre trilateração no GPS sob a ótica do Cálculo Numérico.
+% A pergunta central que queremos responder é dupla: como a disposição dos satélites no céu determina a precisão da posição calculada e qual é a relação entre o GDOP — reportado em tempo real por receptores comerciais — e o número de condição kappa_2(G) da disciplina.
+% Como vamos mostrar, mesmo mantendo exatamente o mesmo ruído de 5 metros nas medições, uma geometria ruim pode multiplicar o erro de posição por quase cem.
+% Na primeira metade da apresentação, eu vou apresentar o modelo, o método de Gauss--Newton e a conexão teórica entre DOP, SVD e condicionamento. Na segunda metade, [nome do Apresentador 2] apresenta a validação por Monte Carlo, a comparação entre equações normais e QR, o estudo de convergência e as conclusões.
 
 % ----------------------------------------------------------------------
-% SLIDE 2 — Pseudodistância e modelo matemático
+% SLIDE 2 — Pseudodistância e modelo matemático | Apresentador 1 [01:00–02:00]
 % ----------------------------------------------------------------------
 \begin{frame}{2. Pseudodistância e modelo matemático}
     \begin{itemize}
-        \item O relógio do receptor é dessincronizado dos satélites: mede-se \textbf{pseudodistância} $\rho_i$, não distância pura.
+        \item O relógio do receptor não é sincronizado aos satélites: mede-se \textbf{pseudodistância} $\rho_i$, não distância pura.
         \item Modelo não linear:
         \[
             \rho_i = \|\mathbf{x} - \mathbf{s}_i\|_2 + b + \varepsilon_i, \qquad i = 1, \dots, n.
@@ -69,49 +74,50 @@
         \item Hipóteses estatísticas: $\mathbb{E}[\boldsymbol{\varepsilon}] = \mathbf{0}$ e $\operatorname{Cov}(\boldsymbol{\varepsilon}) = \sigma^2 I_n$ (Strang \& Borre, 1997; Enge, 1994).
     \end{itemize}
 \end{frame}
-% Roteiro de fala (~1 min):
-% O ponto de partida físico é que um receptor GPS comum não possui um relógio atômico.
-% Esse descompasso de tempo, multiplicado pela velocidade da luz, introduz um mesmo viés desconhecido b, em metros, em todas as medições simultâneas.
-% Por isso não medimos distâncias exatas, mas pseudodistâncias rho_i, modeladas como a distância euclidiana até o satélite s_i, somada ao viés b e ao ruído eps_i.
-% Como temos quatro incógnitas — as três coordenadas espaciais de x e o viés b — precisamos de no mínimo quatro satélites visíveis; com mais de quatro, o sistema torna-se sobredeterminado.
-% Nos nossos experimentos, todas as grandezas estão em metros, com receptor no Polo Norte a 6.371.000 m do centro da Terra, viés verdadeiro de 3.000 m e posições sintéticas de satélites na esfera orbital de 26.560.000 m.
-% Para a análise estatística, assumimos ruído independente de média zero e variância constante sigma^2.
+% [Apresentador 1 | 01:00–02:00]
+% Por que precisamos de quatro satélites e não apenas três? Porque o relógio de um receptor comum está dessincronizado dos relógios atômicos dos satélites.
+% Esse descompasso, multiplicado pela velocidade da luz, aparece como um mesmo viés desconhecido b, em metros, somado a todas as medidas. Por isso medimos pseudodistâncias rho_i: a distância euclidiana até o satélite s_i, mais o viés b, mais o ruído de medição eps_i.
+% Com quatro incógnitas — x, y, z e b — o mínimo são quatro satélites; acima disso, o sistema torna-se sobredeterminado.
+% Em todos os testes, trabalhamos em metros, com receptor no Polo Norte a 6.371 km do centro da Terra, viés verdadeiro de 3.000 m e posições sintéticas de satélites na órbita nominal de 26.560 km, assumindo ruído independente de média zero e variância sigma^2.
+
+% ======================================================================
+\section{Metodologia}
+% ======================================================================
 
 % ----------------------------------------------------------------------
-% SLIDE 3 — Linearização, matriz G e Gauss--Newton
+% SLIDE 3 — Linearização, matriz G e Gauss--Newton | Apresentador 1 [02:00–03:00]
 % ----------------------------------------------------------------------
-\begin{frame}{3. Linearização, matriz $G$ e Gauss--Newton}
+\begin{frame}{3. Metodologia: linearização e Gauss--Newton}
     \begin{columns}[T]
-        \begin{column}{0.56\textwidth}
+        \begin{column}{0.54\textwidth}
             \begin{itemize}
-                \item Sistema não linear resolvido por \textbf{Gauss--Newton}: minimiza $\frac{1}{2}\sum_i r_i(\mathbf{x}, b)^2$.
-                \item A cada passo $k$, resolve-se o problema linear de mínimos quadrados $G\Delta \approx \mathbf{r}$.
+                \item Minimização de mínimos quadrados não lineares via \textbf{Gauss--Newton}: $\min \frac{1}{2}\sum_i r_i(\mathbf{x}, b)^2$.
+                \item Cada passo resolve o problema linear $G\Delta \approx \mathbf{r}$.
                 \item Matriz de geometria $G \in \mathbb{R}^{n \times 4}$: linhas $G_i = [-\mathbf{u}_i^\top,\; 1]$, com $\mathbf{u}_i = (\mathbf{s}_i - \mathbf{x}^{(k)})/\|\mathbf{s}_i - \mathbf{x}^{(k)}\|_2$.
-                \item $G$ depende apenas das \textbf{direções} dos satélites no céu --- não das distâncias orbitais.
+                \item $G$ depende só das \textbf{direções} dos satélites no céu (verificado para 5 raios orbitais: $\max|\Delta G| = 2{,}22 \times 10^{-16}$).
             \end{itemize}
         \end{column}
-        \begin{column}{0.42\textwidth}
-            \begin{block}{Algoritmo de Gauss--Newton}
+        \begin{column}{0.44\textwidth}
+            \begin{block}{Pseudocódigo: Gauss--Newton}
                 \small
                 \begin{enumerate}
-                    \item Inicializar $(\mathbf{x}^{(0)}, b^{(0)})$.
-                    \item Montar $G_i = [-\mathbf{u}_i^\top,\; 1]$ e resíduo $r_i = \rho_i - (\|\mathbf{s}_i - \mathbf{x}^{(k)}\|_2 + b^{(k)})$.
-                    \item Resolver $\min_{\Delta} \|G\Delta - \mathbf{r}\|_2$.
+                    \item Partir de $(\mathbf{x}^{(0)}, b^{(0)})$.
+                    \item Montar $G_i = [-\mathbf{u}_i^\top,\; 1]$ e $r_i = \rho_i - (\|\mathbf{s}_i - \mathbf{x}^{(k)}\|_2 + b^{(k)})$.
+                    \item Resolver $\min_{\Delta} \|G\Delta - \mathbf{r}\|_2$ (Equações Normais ou QR).
                     \item Atualizar $(\mathbf{x}, b) \leftarrow (\mathbf{x}, b) + \Delta$ até $\|\Delta\|_2 < 10^{-6}\,\text{m}$ ($k_{\max}=50$).
                 \end{enumerate}
             \end{block}
         \end{column}
     \end{columns}
 \end{frame}
-% Roteiro de fala (~1 min):
-% Como o sistema é não linear e sujeito a ruído, resolvemos o problema por mínimos quadrados não lineares via Gauss--Newton.
-% Partindo de uma estimativa inicial (x^(0), b^(0)), expandimos as pseudodistâncias em Taylor de primeira ordem.
-% A derivada em relação à posição resulta no oposto do versor u_i que aponta do receptor ao satélite, e a derivada em relação ao viés é sempre 1.
-% Assim nasce a matriz de geometria G, cujas linhas são [-u_i^T, 1]. Um ponto fundamental aqui: G depende exclusivamente das direções dos satélites no céu, e não do raio orbital.
-% A cada iteração, resolvemos o sistema linear de mínimos quadrados G*Delta ~ r, atualizamos x e b, e repetimos até que a norma do passo ||Delta||_2 fique abaixo da tolerância adotada de 10^-6 m, ou até o limite de 50 iterações.
+% [Apresentador 1 | 02:00–03:00]
+% Como o sistema é não linear e ruidoso, adotamos o método de Gauss--Newton, resumido no pseudocódigo à direita.
+% A cada iteração, linearizamos as pseudodistâncias em torno da estimativa atual. A derivada em relação à posição é menos o versor u_i que aponta do receptor ao satélite, e em relação ao viés é 1.
+% Isso gera a matriz de geometria G, que depende exclusivamente das direções dos satélites no céu — verificamos numericamente que variar o raio orbital de 10 mil a 100 mil km altera G em no máximo 2,22 x 10^-16.
+% Resolvemos então o problema linear de mínimos quadrados G*Delta ~ r — comparando equações normais e fatoração QR — e iteramos até que a norma do passo fique abaixo de 10^-6 m, ou até o limite de 50 iterações.
 
 % ----------------------------------------------------------------------
-% SLIDE 4 — Diluição de precisão (DOP) e SVD (Eixo A)
+% SLIDE 4 — Diluição de precisão (DOP) e SVD (Eixo A) | Apresentador 1 [03:00–04:00]
 % ----------------------------------------------------------------------
 \begin{frame}{4. Diluição de precisão (DOP) e SVD (Eixo A)}
     \begin{itemize}
@@ -126,35 +132,31 @@
         \item Via SVD reduzida $G = U\Sigma V^\top$: $Q = V\Sigma^{-2}V^\top \implies \mathrm{GDOP} = \sqrt{\sum_{j=1}^{4} \sigma_j^{-2}}$.
     \end{itemize}
 \end{frame}
-% Roteiro de fala (~1 min):
-% Entrando no Eixo A, que é o núcleo do projeto, vamos conectar a estatística do erro à álgebra linear.
-% Na aproximação linearizada em torno da solução verdadeira, o erro de estimação satisfaz e = (G^T G)^(-1) G^T eps.
-% Usando Cov(eps) = sigma^2 I_n, demonstramos diretamente que a covariância do erro é sigma^2 Q, onde Q = (G^T G)^(-1).
-% Somando as variâncias das três coordenadas espaciais na diagonal de Q, obtemos que o erro quadrático médio de posição escala exatamente como PDOP x sigma — e de forma análoga para o erro horizontal com HDOP e o erro 4D com GDOP.
-% Agora, aplicando a decomposição em valores singulares reduzida G = U Sigma V^T, temos Q = V Sigma^(-2) V^T.
-% Pela invariância do traço sob semelhança ortogonal, o GDOP reduz-se à raiz da soma dos inversos quadrados dos quatro valores singulares de G.
+% [Apresentador 1 | 03:00–04:00]
+% No Eixo A, ligamos a incerteza estatística diretamente à álgebra linear.
+% Linearizando o erro em torno da solução verdadeira, a estimativa de mínimos quadrados satisfaz e = (G^T G)^(-1) G^T eps. Como a covariância do ruído é sigma^2 I_n, demonstra-se que a covariância do erro é sigma^2 Q, onde Q = (G^T G)^(-1).
+% Somando as três variâncias espaciais na diagonal de Q, concluímos que o erro RMS de posição escala exatamente como PDOP vezes sigma — e o mesmo vale para HDOP no plano horizontal e GDOP em 4D.
+% Por fim, substituindo a SVD reduzida G = U Sigma V^T em Q e usando a propriedade cíclica do traço, obtemos que o GDOP é a raiz da soma dos inversos quadrados dos quatro valores singulares de G.
 
 % ----------------------------------------------------------------------
-% SLIDE 5 — GDOP versus kappa_2(G)
+% SLIDE 5 — GDOP versus kappa_2(G) | Apresentador 1 [04:00–05:00]
 % ----------------------------------------------------------------------
-\begin{frame}{5. $\mathrm{GDOP}$ versus $\kappa_2(G)$}
+\begin{frame}{5. $\mathrm{GDOP}$ versus $\kappa_2(G)$ (Eixo A)}
     \begin{columns}[T]
         \begin{column}{0.52\textwidth}
             \begin{itemize}
-                \item $\mathrm{GDOP} = \bigl(\sum_{j=1}^4 \sigma_j^{-2}\bigr)^{1/2}$ usa \textbf{todos} os valores singulares; $\kappa_2(G) = \sigma_1/\sigma_4$ usa só os extremos.
-                \item Divergem juntos quando $\sigma_4 \to 0$ (geometria degenerada), pois $\sigma_4^{-2}$ domina a soma.
-                \item Na Geometria Boa vs.\ Ruim: $\mathrm{GDOP}$ salta de $2{,}1502$ para $272{,}1871$; $\kappa_2(G)$ de $3{,}8135$ para $766{,}1674$.
-                \item \textbf{Usuário} sente $\mathrm{PDOP}$/$\mathrm{HDOP}$ (erro absoluto em metros); \textbf{algoritmo} sente $\kappa_2(G)$ (sensibilidade numérica).
+                \item $\mathrm{GDOP} = (\sum_{j=1}^4 \sigma_j^{-2})^{1/2}$ usa \textbf{todos} os $\sigma_j$; $\kappa_2(G) = \sigma_1/\sigma_4$ usa só os extremos.
+                \item Divergem juntas quando $\sigma_4 \to 0^+$, pois $\|G_i\|_2^2 = 2$ limita $\sigma_1 \in [\sqrt{n/2}, \sqrt{2n})$ e $\sigma_4^{-2}$ domina a soma.
+                \item Boa vs.\ Ruim: $\mathrm{GDOP}$ vai de $2{,}1502$ a $272{,}1871$; $\kappa_2(G)$ vai de $3{,}8135$ a $766{,}1674$.
+                \item \textbf{Usuário} sente $\mathrm{PDOP}$/$\mathrm{HDOP}$ (erro em metros); \textbf{solver} sente $\kappa_2(G)$ (estabilidade numérica).
             \end{itemize}
-            \vspace{0.3em}
+            \vspace{0.25em}
             \scriptsize
             \begin{tabular}{lrr}
                 \toprule
                 \textbf{Métrica} & \textbf{Boa} & \textbf{Ruim} \\
                 \midrule
-                $\mathrm{GDOP}$ & $2{,}1502$ & $272{,}1871$ \\
-                $\mathrm{PDOP}$ & $1{,}9726$ & $193{,}9888$ \\
-                $\mathrm{HDOP}$ & $1{,}1954$ & $81{,}2264$ \\
+                $\mathrm{GDOP}$ / $\mathrm{PDOP}$ / $\mathrm{HDOP}$ & $2{,}1502$ / $1{,}9726$ / $1{,}1954$ & $272{,}1871$ / $193{,}9888$ / $81{,}2264$ \\
                 $\kappa_2(G)$ & $3{,}8135$ & $766{,}1674$ \\
                 $|\mathrm{GDOP} - \mathrm{GDOP}_{\mathrm{SVD}}|$ & $4{,}44 \times 10^{-16}$ & $5{,}50 \times 10^{-10}$ \\
                 \bottomrule
@@ -166,35 +168,38 @@
         \end{column}
     \end{columns}
 \end{frame}
-% Roteiro de fala (~1 min):
-% Com a expressão via SVD em mãos, a comparação entre GDOP e kappa_2(G) fica transparente.
-% Eles não são iguais: o número de condição é a razão entre o maior e o menor valor singular, sigma_1 / sigma_4, enquanto o GDOP soma os inversos quadrados de todos os quatro valores singulares.
-% Ainda assim, eles divergem juntos em geometrias ruins porque, quando os satélites se agrupam no céu, o menor valor singular sigma_4 colapsa para zero e domina tanto a razão quanto a soma.
-% Na Tabela 1 e na Figura 2, vemos esse salto entre a Geometria Boa e a Ruim: o GDOP sobe de 2,1502 para 272,1871 e kappa_2(G) de 3,8135 para 766,1674.
-% Além disso, a diferença entre calcular o GDOP via (G^T G)^(-1) e via SVD passa de 4,44 x 10^-16 na boa para 5,50 x 10^-10 na ruim.
-% Na prática, o usuário sente o DOP — pois multiplicado por sigma dá o erro em metros —, enquanto kappa_2(G) governa a estabilidade numérica interna do solver.
+% [Apresentador 1 | 04:00–05:00 — TRANSIÇÃO PARA APRESENTADOR 2]
+% Essa fórmula via SVD explica a diferença entre GDOP e kappa_2(G).
+% Eles não são iguais: kappa_2 é a razão entre os valores singulares extremos, enquanto o GDOP soma todos os quatro inversos quadrados e cai quando adicionamos mais satélites.
+% Porém, como cada linha de G tem norma quadrada 2, o maior valor singular sigma_1 fica sempre limitado; assim, os dois só divergem juntos quando o menor valor singular sigma_4 tende a zero, dominando a soma.
+% No gráfico e na tabela, vemos esse salto da Geometria Boa para a Ruim: o GDOP sobe de 2,15 para 272,19 e kappa_2 de 3,81 para 766,17. Para o usuário, o que importa é o DOP em metros; para o computador, é kappa_2(G).
+% Agora passo a palavra para [nome do Apresentador 2], que vai mostrar a validação experimental por Monte Carlo e os resultados dos Eixos B e C.
+
+% ======================================================================
+\section{Solução obtida}
+% ======================================================================
 
 % ----------------------------------------------------------------------
-% SLIDE 6 — Validação obrigatória e Monte Carlo (N = 10.000)
+% SLIDE 6 — Validação e Monte Carlo (N = 10.000) | Apresentador 2 [05:00–06:00]
 % ----------------------------------------------------------------------
-\begin{frame}{6. Validação obrigatória e Monte Carlo ($N = 10\,000$)}
+\begin{frame}{6. Solução obtida: validação e Monte Carlo ($N = 10\,000$)}
     \begin{columns}[T]
         \begin{column}{0.52\textwidth}
             \begin{itemize}
-                \item Simulação de Monte Carlo: $N = 10\,000$ realizações, $\sigma = 5\,\text{m}$, \texttt{seed = 42}, solver \texttt{qr\_hh} em \texttt{float64}.
-                \item \textbf{Geometria Boa:} RMSE 3D $= 9{,}8348\,\text{m}$ vs.\ $\mathrm{PDOP}\cdot\sigma = 9{,}8632\,\text{m}$ (erro rel.\ $-0{,}29\%$; $10\,000/10\,000$ convergidas).
-                \item \textbf{Geometria Ruim:} RMSE 3D $= 971{,}8464\,\text{m}$ vs.\ $\mathrm{PDOP}\cdot\sigma = 969{,}9441\,\text{m}$ (erro rel.\ $+0{,}20\%$; $9\,976/10\,000$ convergidas).
-                \item Efeitos não lineares na Geometria Ruim: viés médio sobe de $0{,}1047\,\text{m}$ para $12{,}7468\,\text{m}$ e ocorrem $24$ falhas de convergência.
+                \item $N = 10\,000$ realizações com ruído $\sigma = 5\,\text{m}$ nas pseudodistâncias.
+                \item \textbf{Geometria Boa:} RMSE 3D $= 9{,}8348\,\text{m}$ vs.\ $\mathrm{PDOP}\cdot\sigma = 9{,}8632\,\text{m}$ ($-0{,}29\%$; $10\,000/10\,000$ convergidas).
+                \item \textbf{Geometria Ruim:} RMSE 3D $= 971{,}8464\,\text{m}$ vs.\ $\mathrm{PDOP}\cdot\sigma = 969{,}9441\,\text{m}$ ($+0{,}20\%$; $9\,976/10\,000$ convergidas).
+                \item Efeitos não lineares na Ruim: viés médio sobe de $0{,}1047\,\text{m}$ para $12{,}7468\,\text{m}$ e ocorrem $24$ falhas de convergência.
             \end{itemize}
             \vspace{0.2em}
             \scriptsize
             \begin{tabular}{lrr}
                 \toprule
-                \textbf{Métrica} & \textbf{Boa} & \textbf{Ruim} \\
+                \textbf{Métrica (m)} & \textbf{Boa (emp.\ / teór.)} & \textbf{Ruim (emp.\ / teór.)} \\
                 \midrule
-                RMSE 3D / $\mathrm{PDOP}\cdot\sigma$ (m) & $9{,}8348$ / $9{,}8632$ & $971{,}8464$ / $969{,}9441$ \\
-                RMSE 2D / $\mathrm{HDOP}\cdot\sigma$ (m) & $6{,}0412$ / $5{,}9772$ & $406{,}5526$ / $406{,}1319$ \\
-                RMSE 4D / $\mathrm{GDOP}\cdot\sigma$ (m) & $10{,}7240$ / $10{,}7512$ & $1\,363{,}6345$ / $1\,360{,}9356$ \\
+                Posição 3D ($\mathrm{PDOP}\cdot\sigma$) & $9{,}8348$ / $9{,}8632$ & $971{,}8464$ / $969{,}9441$ \\
+                Horizontal 2D ($\mathrm{HDOP}\cdot\sigma$) & $6{,}0412$ / $5{,}9772$ & $406{,}5526$ / $406{,}1319$ \\
+                Total 4D ($\mathrm{GDOP}\cdot\sigma$) & $10{,}7240$ / $10{,}7512$ & $1\,363{,}6345$ / $1\,360{,}9356$ \\
                 \bottomrule
             \end{tabular}
         \end{column}
@@ -204,23 +209,22 @@
         \end{column}
     \end{columns}
 \end{frame}
-% Roteiro de fala (~1 min):
-% Para validar empiricamente a teoria linearizada, executamos o experimento de Monte Carlo com 10.000 realizações independentes e ruído gaussiano de sigma = 5 m nas pseudodistâncias.
-% Na Figura 1, acompanhamos a curva do RMSE empírico convergindo para a linha teórica PDOP * sigma conforme N cresce.
-% Os números finais da Tabela 2 confirmam a teoria com erro relativo abaixo de 0,3% nas duas geometrias: na Geometria Boa, obtivemos 9,8348 m contra a previsão de 9,8632 m; na Geometria Ruim, 971,8464 m contra 969,9441 m.
-% Os erros horizontal e 4D também acompanharam HDOP * sigma e GDOP * sigma com discrepância abaixo de 1,1%.
-% Vale destacar um achado importante da Geometria Ruim: além do erro quase cem vezes maior, surgem efeitos de não linearidade — o viés médio salta de 0,10 m para 12,75 m e 24 realizações não convergiram em 50 iterações.
+% [Apresentador 2 | 05:00–06:00 — INÍCIO DA SEGUNDA METADE]
+% Obrigado, [nome do Apresentador 1]. Começando pelos resultados experimentais, testamos a previsão teórica PDOP vezes sigma com uma simulação de Monte Carlo de 10.000 realizações e ruído gaussiano de 5 metros.
+% No gráfico à direita, vemos o erro quadrático médio empírico convergindo suavemente para a reta teórica conforme N cresce.
+% Os valores finais confirmam a teoria com discrepância abaixo de 0,3%: na Geometria Boa, obtivemos 9,83 m contra 9,86 m previstos; na Ruim, 971,85 m contra 969,94 m — quase cem vezes maior sob o mesmo ruído.
+% As parcelas horizontal e 4D também concordaram dentro de 1,1%. Além disso, a Geometria Ruim expôs efeitos da não linearidade: o viés médio saltou de 0,10 m para 12,75 m e 24 realizações não convergiram em 50 iterações.
 
 % ----------------------------------------------------------------------
-% SLIDE 7 — Equações normais versus fatoração QR (Eixo B)
+% SLIDE 7 — Equações normais versus fatoração QR (Eixo B) | Apresentador 2 [06:00–07:00]
 % ----------------------------------------------------------------------
-\begin{frame}{7. Equações normais versus fatoração QR (Eixo B)}
+\begin{frame}{7. Solução obtida: equações normais vs.\ QR (Eixo B)}
     \begin{columns}[T]
         \begin{column}{0.52\textwidth}
             \begin{itemize}
                 \item Formar $G^\top G$ eleva o condicionamento ao quadrado: $\kappa_2(G^\top G) = \kappa_2(G)^2$ (verificado em $33$ geometrias de $n = 6$).
                 \item Em \texttt{float32}, equações normais atingem $1\%$ de erro em $\kappa_2 = 1{,}27 \times 10^3$ e $100\%$ em $2{,}99 \times 10^4$ (singular a partir de $5{,}63 \times 10^4$).
-                \item \textbf{QR Householder} adia $1\%$ em \texttt{float32} para $1{,}99 \times 10^5$, mantém $\|Q^\top Q - I_4\|_2 \sim 10^{-7}$ (\texttt{float32}) / $\sim 10^{-15}$ (\texttt{float64}) e não atinge $1\%$ em \texttt{float64}.
+                \item \textbf{QR Householder} adia $1\%$ em \texttt{float32} para $1{,}99 \times 10^5$, preserva $\|Q^\top Q - I_4\|_2 \sim 10^{-7}$ / $10^{-15}$ e não atinge $1\%$ em \texttt{float64}.
                 \item QR MGS fica intermediário ($\kappa_{\mathrm{div}} = 8{,}47 \times 10^3$ em \texttt{float32}, por perda de ortogonalidade --- \textit{afirmação a demonstrar formalmente}).
             \end{itemize}
             \vspace{0.2em}
@@ -229,11 +233,11 @@
                 \toprule
                 \textbf{Precisão} & \textbf{Método} & $\kappa_{\mathrm{div}}$ ($1\%$) & $\kappa_{\mathrm{falha}}$ ($100\%$) \\
                 \midrule
-                \texttt{float32} & \texttt{ne} & $1{,}27 \times 10^{3}$ & $2{,}99 \times 10^{4}$ \\
-                \texttt{float32} & \texttt{qr\_hh} & $1{,}99 \times 10^{5}$ & $1{,}64 \times 10^{7}$ \\
-                \texttt{float32} & \texttt{qr\_mgs} & $8{,}47 \times 10^{3}$ & $7{,}07 \times 10^{5}$ \\
-                \texttt{float64} & \texttt{ne} & $3{,}12 \times 10^{7}$ & $3{,}90 \times 10^{8}$ \\
-                \texttt{float64} & \texttt{qr\_hh} & Não atingido & Não atingido \\
+                \texttt{float32} & Equações normais & $1{,}27 \times 10^{3}$ & $2{,}99 \times 10^{4}$ \\
+                \texttt{float32} & QR Householder & $1{,}99 \times 10^{5}$ & $1{,}64 \times 10^{7}$ \\
+                \texttt{float32} & QR MGS & $8{,}47 \times 10^{3}$ & $7{,}07 \times 10^{5}$ \\
+                \texttt{float64} & Equações normais & $3{,}12 \times 10^{7}$ & $3{,}90 \times 10^{8}$ \\
+                \texttt{float64} & QR Householder & Não atingido & Não atingido \\
                 \bottomrule
             \end{tabular}
         \end{column}
@@ -243,25 +247,23 @@
         \end{column}
     \end{columns}
 \end{frame}
-% Roteiro de fala (~1 min):
-% No Eixo B, comparamos implementações próprias de equações normais e fatoração QR por Householder — com Gram--Schmidt modificado como terceira curva — ao longo de 33 geometrias com kappa_2(G) crescente, em precisão simples e dupla.
-% Como demonstrado via SVD, montar G^T G eleva o número de condição ao quadrado, dobrando a perda de dígitos significativos.
-% Na Figura 3 e na Tabela 3, o impacto é drástico: em float32, as equações normais já ultrapassam 1% de erro relativo em kappa_2 ~ 1,27 x 10^3 e falham completamente em 2,99 x 10^4, tornando-se singulares em 5,63 x 10^4.
-% Já o QR por Householder preserva a ortogonalidade na precisão de máquina e só atinge 1% em 1,99 x 10^5 em float32 — mais de duas ordens de grandeza depois.
-% Em float64, as equações normais degradam em 3,12 x 10^7 e falham em 3,90 x 10^8, enquanto Householder permanece abaixo de 1% em toda a varredura.
-% Como menção breve, o MGS perdeu ortogonalidade progressivamente em float32, degradando antes de Householder.
+% [Apresentador 2 | 06:00–07:00]
+% No Eixo B, comparamos equações normais e fatoração QR por Householder — além do Gram--Schmidt modificado como terceira curva — ao longo de 33 geometrias com condicionamento crescente, em precisão simples e dupla.
+% Como montar G^T G eleva kappa_2 ao quadrado, as equações normais dobram a perda de dígitos significativos.
+% O gráfico evidencia o contraste: em float32, equações normais já passam de 1% de erro em kappa_2 igual a 1,27 x 10^3 e falham totalmente em 2,99 x 10^4. Já o QR por Householder mantém a ortogonalidade na precisão de máquina e empurra o limiar de 1% em mais de duas ordens de grandeza, para 1,99 x 10^5.
+% Em float64, equações normais degradam em 3,12 x 10^7 e falham em 3,90 x 10^8, enquanto Householder permanece abaixo de 1% em toda a faixa testada. O MGS ficou no meio-termo por perder ortogonalidade em float32.
 
 % ----------------------------------------------------------------------
-% SLIDE 8 — Convergência de Gauss--Newton, falhas e solução espúria (Eixo C)
+% SLIDE 8 — Convergência, falhas e solução espúria (Eixo C) | Apresentador 2 [07:00–08:00]
 % ----------------------------------------------------------------------
-\begin{frame}{8. Convergência de Gauss--Newton, falhas e solução espúria (Eixo C)}
+\begin{frame}{8. Solução obtida: convergência e casos extremos (Eixo C)}
     \begin{columns}[T]
         \begin{column}{0.52\textwidth}
             \begin{itemize}
-                \item Geometrias bem-postas (\texttt{boa}, \texttt{ruim}, \texttt{oito}): \textbf{6 iterações} do centro da Terra e \textbf{3--4} a $10\,\text{km}$; ordem local $p_3, p_4 \approx 1{,}99\text{--}2{,}00$ (\textit{convergência quadrática local com resíduo nulo: afirmação a demonstrar}).
+                \item Geometrias bem-postas: \textbf{6 iterações} do centro da Terra e \textbf{3--4} a $10\,\text{km}$; ordem local $p_3, p_4 \approx 1{,}99\text{--}2{,}00$ (\textit{convergência quadrática local com resíduo nulo: afirmação a demonstrar}).
                 \item Critério $\mathrm{tol}_{\mathrm{passo}} = 10^{-6}\,\text{m}$ evita estagnação no piso de arredondamento (observada em $10^{-10}\,\text{m}$ com $50$ iterações).
                 \item Não convergência em anéis quase coplanares, satélites quase colineares e repetidos (divergência ou matriz singular).
-                \item \textbf{Solução espúria (\texttt{busca\_07}):} raiz exata fora da órbita ($r = 29\,217{,}14\,\text{km}$, resíduo $7{,}45 \times 10^{-9}\,\text{m}$), atingida no corte 2D com $b_0 = 0$ apenas em partidas distantes da superfície terrestre ($19/961$, raios iniciais em $[19\,451{,}5;\; 42\,165{,}0]\,\text{km}$).
+                \item \textbf{Solução espúria (\texttt{busca\_07}):} raiz exata fora da órbita ($r = 29\,217{,}14\,\text{km}$, resíduo $7{,}45 \times 10^{-9}\,\text{m}$), atingida no corte 2D com $b_0 = 0$ apenas em partidas distantes da Terra ($19/961$, raios em $[19\,451{,}5;\; 42\,165{,}0]\,\text{km}$).
             \end{itemize}
         \end{column}
         \begin{column}{0.46\textwidth}
@@ -271,48 +273,49 @@
         \end{column}
     \end{columns}
 \end{frame}
-% Roteiro de fala (~1 min):
-% No Eixo C, investigamos o comportamento iterativo de Gauss--Newton em float64 com QR Householder.
-% Em geometrias bem-postas, o método é muito rápido: converge em 6 iterações partindo do centro da Terra e em apenas 3 a 4 iterações partindo a 10 km da solução.
-% Na Figura 4 e na Tabela 4, após o transiente inicial, as ordens empíricas válidas ficaram em 1,99 a 2,00 — inclusive no caso sobredeterminado com ruído (oito, resíduo de 10,13 m), porque a razão entre resíduo e distância orbital é da ordem de 5 x 10^-7.
-% Na varredura de critério de parada, 10^-6 m mostrou-se o melhor compromisso, pois 10^-10 m fica abaixo do piso de arredondamento de 10^-9 m e estagna em 50 iterações.
-% Por outro lado, geometrias quase coplanares, quase colineares ou repetidas levaram à não convergência ou matriz singular.
-% Por fim, para n = 4, o sistema é quadrático em b: em 19 de 64 constelações testadas surgiu uma solução espúria exata. Na Figura 5 (busca_07), ela fica a 29.217,14 km (fora da órbita), e no corte 2D com b_0 = 0 sua bacia de atração restringiu-se a partidas distantes da superfície terrestre (19 de 961 pontos, raios iniciais entre 19.451,5 e 42.165,0 km).
+% [Apresentador 2 | 07:00–08:00]
+% No Eixo C, avaliamos a convergência do Gauss--Newton. Em geometrias bem-postas, o método converge em 6 iterações partindo do centro da Terra e em 3 a 4 iterações partindo a 10 km da solução.
+% No gráfico superior, após o transiente inicial, as ordens empíricas medidas ficaram entre 1,99 e 2,00 — inclusive no caso sobredeterminado com ruído (8 satélites, resíduo de 10,13 m), pois o resíduo é minúsculo frente à distância orbital.
+% A tolerância de 10^-6 m foi escolhida porque apertar para 10^-10 m cai abaixo do piso de arredondamento de 10^-9 m e estagna em 50 iterações.
+% Também confirmamos falhas em geometrias quase coplanares, quase colineares e repetidas. Por fim, para 4 satélites o sistema é quadrático em b: no caso busca_07 surgiu uma solução espúria exata fora da órbita a 29.217 km, mas no corte 2D à direita sua bacia com b_0 = 0 restringiu-se a partidas bem distantes da Terra (19 de 961 pontos).
+
+% ======================================================================
+\section{Conclusões}
+% ======================================================================
 
 % ----------------------------------------------------------------------
-% SLIDE 9 — Respostas diretas à pergunta central
+% SLIDE 9 — Respostas diretas à pergunta central | Apresentador 2 [08:00–09:00]
 % ----------------------------------------------------------------------
-\begin{frame}{9. Respostas diretas à pergunta central}
+\begin{frame}{9. Respostas à pergunta central}
     \begin{itemize}
         \item \textbf{Geometria $\rightarrow$ precisão:} o erro RMS escala como $\mathrm{PDOP}\cdot\sigma$, validado em $N = 10\,000$ ($9{,}8348\,\text{m}$ vs.\ $971{,}8464\,\text{m}$ sob $\sigma = 5\,\text{m}$).
-        \item \textbf{$\mathrm{GDOP}$ vs.\ $\kappa_2(G)$:} ambos divergem quando $\sigma_{\min}(G) \to 0$; $\mathrm{GDOP}$ mede erro absoluto (via $\sigma_j^{-2}$), $\kappa_2(G)$ mede condicionamento relativo.
-        \item \textbf{Escolha do solver:} QR por Householder evita $\kappa_2(G)^2$, garantindo estabilidade superior às equações normais e ao MGS com complexidade teórica $O(n)$ para $4$ incógnitas (tempo não cronometrado).
-        \item \textbf{Robustez iterativa:} partir próximo à Terra + $\mathrm{tol}_{\mathrm{passo}} = 10^{-6}\,\text{m}$ + filtro de altitude garantem convergência rápida e descartam a raiz espúria.
+        \item \textbf{$\mathrm{GDOP}$ vs.\ $\kappa_2(G)$:} ambos divergem quando $\sigma_{\min}(G) \to 0^+$; $\mathrm{GDOP}$ traduz o erro absoluto em metros, $\kappa_2(G)$ mede condicionamento relativo.
+        \item \textbf{Escolha do solver:} QR por Householder evita $\kappa_2(G)^2$, garantindo estabilidade superior às equações normais e ao MGS com complexidade teórica $O(n)$ para $4$ incógnitas.
+        \item \textbf{Robustez iterativa:} inicializar próximo à Terra + $\mathrm{tol}_{\mathrm{passo}} = 10^{-6}\,\text{m}$ + checagem de altitude asseguram convergência rápida e descartam a raiz espúria.
     \end{itemize}
 \end{frame}
-% Roteiro de fala (~1 min):
-% Reunindo os três eixos, podemos responder diretamente à pergunta do projeto.
-% Primeiro: a geometria dos satélites governa a precisão através do fator PDOP, amplificando o ruído de pseudodistância — o que comprovamos em 10.000 simulações, indo de 9,83 m na geometria boa para 971,85 m na ruim.
-% Segundo: o GDOP da engenharia de GPS e o número de condição kappa_2(G) são faces da mesma moeda espectral; ambos explodem quando o menor valor singular de G tende a zero, mas o DOP traduz isso em metros para o usuário, enquanto kappa_2(G) dita a perda de dígitos no computador.
-% Terceiro: justamente porque kappa_2(G^T G) = kappa_2(G)^2, resolver o passo linear por QR Householder em vez de equações normais oferece ganho enorme de estabilidade mantendo complexidade teórica O(n) em matrizes de 4 colunas.
-% E quarto: inicializar no centro da Terra ou próximo à superfície com tolerância de 10^-6 m e checagem de altitude mantém Gauss--Newton rápido e fora da bacia da solução espúria.
+% [Apresentador 2 | 08:00–09:00]
+% Reunindo tudo, respondemos diretamente à pergunta central do trabalho.
+% Primeiro: a geometria dos satélites comanda a precisão pelo fator PDOP, multiplicando o ruído de 5 m para 9,83 m na geometria boa e para 971,85 m na ruim.
+% Segundo: GDOP e kappa_2(G) são manifestações da mesma estrutura espectral; ambos explodem quando o menor valor singular de G vai a zero, mas o DOP é o que o usuário sente em metros, enquanto kappa_2 governa a perda de dígitos no solver.
+% Terceiro: como equações normais elevam kappa_2 ao quadrado, QR por Householder entrega ganho expressivo de estabilidade mantendo complexidade teórica O(n) para 4 incógnitas.
+% Quarto: partir próximo à Terra com tolerância de 10^-6 m e filtro de altitude mantém Gauss--Newton rápido e fora da bacia espúria.
 
 % ----------------------------------------------------------------------
-% SLIDE 10 — Limitações, melhorias futuras e conclusão
+% SLIDE 10 — Limitações, melhorias futuras e referências | Apresentador 2 [09:00–10:00]
 % ----------------------------------------------------------------------
 \begin{frame}{10. Limitações, melhorias futuras e conclusão}
     \begin{itemize}
         \item \textbf{Limitações:} constelações sintéticas em Terra esférica (sem efemérides reais) e ruído idealizado i.i.d.\ $\mathcal{N}(0, \sigma^2 I_n)$, sem atrasos atmosféricos ou multicaminho.
-        \item \textbf{Melhorias futuras (conjecturas):} amortecimento de passo (Levenberg--Marquardt) em geometrias mal condicionadas, estudo de bacias espúrias com $n \ge 5$ e $b_0 \neq 0$, e teste com dados GNSS reais.
-        \item \textbf{Reprodutibilidade:} código modular em Python/NumPy, $10$ testes unitários, CSVs e logs completos em \texttt{github.com/gbeloso/gps-dop-solver}.
+        \item \textbf{Melhorias futuras (conjecturas):} amortecimento de passo (Levenberg--Marquardt) em geometrias mal condicionadas, estudo de bacias espúrias com $n \ge 5$ e $b_0 \neq 0$, e validação com dados GNSS reais.
+        \item \textbf{Conclusão geral:} a qualidade do posicionamento GPS une geometria favorável, fatoração ortogonal estável e inicialização fisicamente plausível.
         \item \textbf{Referências:} Strang \& Borre (1997); Enge (1994); Burden, Faires \& Burden (2016).
     \end{itemize}
 \end{frame}
-% Roteiro de fala (~1 min):
-% Para concluir, é importante explicitar as limitações do nosso estudo.
-% Trabalhamos com constelações sintéticas geradas a partir de azimute, elevação e raio orbital nominal, em um modelo esférico da Terra e com ruído gaussiano independente e identicamente distribuído — ou seja, não modelamos efemérides reais, atrasos ionosféricos, troposféricos ou multicaminho.
-% Como extensões naturais, conjecturamos que o uso de amortecimento de passo, como Levenberg--Marquardt, possa estabilizar os regimes mal condicionados que divergiram no Eixo C, além de estender o mapeamento de bacias espúrias para n >= 5 e b_0 != 0 e validar o solver com dados reais de receptores GNSS.
-% Todo o projeto — código, 10 testes unitários, arquivos CSV, logs e figuras — está reproduzível no nosso repositório.
-% Agradecemos a atenção e ficamos à disposição para perguntas.
+% [Apresentador 2 | 09:00–10:00]
+% Para encerrar, destacamos as limitações do nosso estudo: utilizamos constelações sintéticas em um modelo esférico da Terra e ruído gaussiano independente, sem efemérides reais, atrasos atmosféricos ou multicaminho.
+% Como melhorias futuras, conjecturamos que o amortecimento de passo, como Levenberg--Marquardt, possa conter a divergência nas geometrias mal condicionadas, além de estender o estudo das bacias espúrias para cinco ou mais satélites com b_0 diferente de zero e validar com dados reais de receptores GNSS.
+% Em síntese, um posicionamento GPS confiável depende tanto de boa geometria no céu quanto de escolhas numéricas sólidas — em especial QR por Householder e inicialização próxima à superfície terrestre.
+% Muito obrigado pela atenção; eu, [nome do Apresentador 1] e os demais integrantes do grupo estamos à disposição para perguntas.
 
 \end{document}
